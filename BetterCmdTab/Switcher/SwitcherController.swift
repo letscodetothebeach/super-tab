@@ -2287,6 +2287,7 @@ final class SwitcherController: SwitcherViewDelegate {
         // change-guard skips the tap write when the map is unchanged.
         pushPanelKeyBindings()
         parkedByKey = false
+        eachSwitcher { $0.setPinned(false) }
         // Super Tab: refresh the installed-app list when stale, and re-run an open search when it lands.
         InstalledAppsIndex.shared.ensureFresh()
         InstalledAppsIndex.shared.onRebuilt = { [weak self] in
@@ -2395,6 +2396,17 @@ final class SwitcherController: SwitcherViewDelegate {
                 superTabSnapshot(to: String(command.dropFirst(5)))
                 return
             }
+            if command.hasPrefix("hover:") || command.hasPrefix("click:") {
+                let arg = command.split(separator: ":").dropFirst().first.map(String.init) ?? ""
+                let part: SwitcherView.StripPart? = switch arg {
+                case "search": .search
+                case "step": .step
+                case "pin": .pin
+                default: Int(arg.dropFirst(5)).map { .scope($0) }   // scope0 … scope3
+                }
+                if let part { view.demoStrip(part, click: command.hasPrefix("click:")) }
+                return
+            }
             if command.hasPrefix("type:") {
                 if !searchActive { enterSearch() }
                 for ch in command.dropFirst(5) { handle(.searchInput(ch)) }
@@ -2464,6 +2476,41 @@ final class SwitcherController: SwitcherViewDelegate {
         cfg.dockOnly = scope == .dock
         activeFilterConfig = cfg
     }
+
+    /// Super Tab: a click on a scope name selects it (REQ-SC-09).
+    private func selectPanelScope(_ next: PanelScope) {
+        guard next != panelScope else { return }
+        applyPanelScopeFilter(next)
+        SuperTabPrefs.lastPanelScope = next
+        rebuildRowsForPanelScope(showScopeBar: true)
+    }
+
+    /// Mouse on the strip: the panel stays after ⌥ is released, as after a key (REQ-SW-13).
+    private func pinPanel() {
+        guard phase == .visible else { return }
+        parkedByKey = true
+        eachSwitcher { $0.setPinned(true) }
+    }
+
+    func switcherViewDidPickScope(_ index: Int) {
+        guard phase == .visible, PanelScope.allCases.indices.contains(index) else { return }
+        pinPanel()
+        selectPanelScope(PanelScope.allCases[index])
+    }
+
+    func switcherViewDidStepScope() {
+        guard phase == .visible else { return }
+        pinPanel()
+        cyclePanelScope(by: 1)
+    }
+
+    func switcherViewDidTapSearch() {
+        guard phase == .visible else { return }
+        pinPanel()
+        if !searchActive { toggleSearch() }
+    }
+
+    func switcherViewDidPin() { pinPanel() }
 
     private func cyclePanelScope(by delta: Int) {
         let next = panelScope.stepped(by: delta)
@@ -2824,6 +2871,7 @@ final class SwitcherController: SwitcherViewDelegate {
 
     private func handle(_ event: HotkeyTap.Event) {
         noteSteeringActivity(for: event)
+        if SuperTabKeys.parksOnRelease(event), !parkedByKey, phase == .visible { pinPanel() }
         if SuperTabKeys.parksOnRelease(event) { parkedByKey = true }
         switch event {
         case .nextApp:
@@ -2912,6 +2960,7 @@ final class SwitcherController: SwitcherViewDelegate {
                 // Detach from ⌘ already on the press, as `switcherViewDidInvokeAction` does on a click:
                 // releasing ⌘ before the button would otherwise switch apps instead of running the action.
                 if case .action = target { stickyOpen = true }
+                if case .strip = target { pinPanel() }
                 return
             }
             guard let clickedView else {

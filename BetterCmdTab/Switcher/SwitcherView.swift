@@ -19,6 +19,18 @@ protocol SwitcherViewDelegate: AnyObject {
     func switcherViewDidInvokeAction(_ action: RowAction, atIndex index: Int)
     func switcherViewDidSelectTab(_ index: Int)
     func switcherViewDidHoverTab(_ index: Int)
+    /// Super Tab: the scope strip answers the mouse (REQ-SC-09).
+    func switcherViewDidPickScope(_ index: Int)
+    func switcherViewDidStepScope()
+    func switcherViewDidTapSearch()
+    func switcherViewDidPin()
+}
+
+extension SwitcherViewDelegate {
+    func switcherViewDidPickScope(_ index: Int) {}
+    func switcherViewDidStepScope() {}
+    func switcherViewDidTapSearch() {}
+    func switcherViewDidPin() {}
 }
 
 @MainActor
@@ -585,6 +597,8 @@ final class SwitcherView: NSView {
     /// Also driven by the controller for a held-button drag, which AppKit never
     /// reports as `mouseMoved` (#247).
     func pointerMoved(toWindowPoint point: NSPoint) {
+        if bounds.contains(convert(point, from: nil)) { pointerRested() } else { pointerLeft() }
+        searchBar.hover(atWindowPoint: point)
         // Same manual routing as `clickTarget`: the hitTest override pins mouse
         // events to this view, so the strip is asked what is under the pointer
         // rather than each cell tracking it.
@@ -610,6 +624,8 @@ final class SwitcherView: NSView {
     }
 
     override func mouseExited(with event: NSEvent) {
+        pointerLeft()
+        searchBar.hover(atWindowPoint: nil)
         setHoveredIndex(-1)
     }
 
@@ -641,6 +657,49 @@ final class SwitcherView: NSView {
         /// `window` tells a press and a release apart when a reflow moves another window to `row`.
         case action(RowAction, row: Int, window: SwitcherRow.Identity)
         case row(Int)
+        /// Super Tab: the magnifier, a scope name, the ↑↓ key cap or the pin.
+        case strip(StripPart)
+    }
+
+    enum StripPart: Equatable {
+        case search, scope(Int), step, pin
+    }
+
+    /// How long the pointer rests on the panel before it pins (REQ-SW-13).
+    static let pinDwell: TimeInterval = 3
+    private var pinTimer: Timer?
+    private(set) var isPinned = false
+
+    /// Shows the panel pinned, or not (a new session starts unpinned).
+    /// Demo mode: hover or click a strip part through the same paths the mouse takes.
+    func demoStrip(_ part: StripPart, click: Bool) {
+        guard let p = searchBar.windowPoint(of: part) else { return }
+        pointerMoved(toWindowPoint: p)
+        if click { handleClick(atWindowPoint: p) }
+    }
+
+    func setPinned(_ pinned: Bool) {
+        isPinned = pinned
+        pinTimer?.invalidate(); pinTimer = nil
+        searchBar.setPin(pinned ? .pinned : .idle)
+    }
+
+    private func pointerRested() {
+        guard !isPinned, pinTimer == nil, !searchBar.isHidden else { return }
+        searchBar.setPin(.counting(Self.pinDwell))
+        pinTimer = Timer.scheduledTimer(withTimeInterval: Self.pinDwell, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.pinTimer = nil
+                self.delegate?.switcherViewDidPin()
+            }
+        }
+    }
+
+    private func pointerLeft() {
+        guard !isPinned else { return }
+        pinTimer?.invalidate(); pinTimer = nil
+        searchBar.setPin(.idle)
     }
 
     /// What a click at a window-local point would act on, without acting.
@@ -651,6 +710,9 @@ final class SwitcherView: NSView {
         if tabStripActive, !tabStrip.isHidden,
            tabStrip.bounds.contains(tabStrip.convert(point, from: nil)) {
             return tabStrip.index(atWindowPoint: point).map { .tab($0) }
+        }
+        if !searchBar.isHidden, let part = searchBar.part(atWindowPoint: point) {
+            return .strip(part)
         }
         guard let idx = indexAtWindowPoint(point), itemViews.indices.contains(idx) else { return nil }
         // A click on a hover-action dot targets that action instead of the row.
@@ -668,6 +730,13 @@ final class SwitcherView: NSView {
             delegate?.switcherViewDidSelectTab(tabIdx)
         case .action(let action, let row, _):
             delegate?.switcherViewDidInvokeAction(action, atIndex: row)
+        case .strip(let part):
+            switch part {
+            case .search: delegate?.switcherViewDidTapSearch()
+            case .scope(let i): delegate?.switcherViewDidPickScope(i)
+            case .step: delegate?.switcherViewDidStepScope()
+            case .pin: delegate?.switcherViewDidPin()
+            }
         case .row(let idx):
             // Click-select commits the row under the pointer; the user can turn it
             // off so a stray click inside the panel can't pick a window (issue #47).
@@ -1488,6 +1557,15 @@ private final class SwitcherSearchBarView: NSView {
     /// "the arrow keys switch these" — a keyboard hint, not a control.
     private let scopeHint = NSView()
     private let scopeHintIcon = NSImageView()
+    /// Super Tab: rest the pointer and a ring fills for three seconds, then the panel pins.
+    private let pinView = NSView()
+    private let pinIcon = NSImageView()
+    private let pinRing = CAShapeLayer()
+    /// Each scope name's horizontal span inside `scopeField`.
+    private var scopeSpans: [ClosedRange<CGFloat>] = []
+    private var hoveredPart: SwitcherView.StripPart?
+
+    enum PinState: Equatable { case idle, counting(TimeInterval), pinned }
     private var lastQuery: String??
     private var lastScopes: [String] = []
     private var lastScopeIndex = -1
@@ -1539,10 +1617,26 @@ private final class SwitcherSearchBarView: NSView {
         scopeHint.addSubview(scopeHintIcon)
         scopeHint.setAccessibilityElement(false)
 
+        pinView.wantsLayer = true
+        pinIcon.image = NSImage(systemSymbolName: "pin", accessibilityDescription: nil)
+        pinIcon.symbolConfiguration = .init(pointSize: 9, weight: .semibold)
+        pinIcon.contentTintColor = .tertiaryLabelColor
+        pinIcon.imageScaling = .scaleProportionallyDown
+        pinView.addSubview(pinIcon)
+        pinRing.fillColor = nil
+        pinRing.lineWidth = 1.5
+        pinRing.lineCap = .round
+        pinRing.strokeEnd = 0
+        pinView.layer?.addSublayer(pinRing)
+        pinView.setAccessibilityElement(true)
+        pinView.setAccessibilityRole(.button)
+        pinView.setAccessibilityLabel(String(localized: "Pin"))
+
         chip.addSubview(icon)
         chip.addSubview(field)
         chip.addSubview(scopeField)
         chip.addSubview(scopeHint)
+        chip.addSubview(pinView)
         addSubview(chip)
         update(query: "")
     }
@@ -1563,7 +1657,7 @@ private final class SwitcherSearchBarView: NSView {
             return NSSize(width: ceil(r.width) + 4, height: ceil(r.height))
         }()
         let hintSize = scopeField.isHidden ? NSSize.zero : Self.hintSize(textHeight: scopeSize.height)
-        let scopeWidth = scopeField.isHidden ? 0 : ceil(scopeSize.width) + gap * 3 + hintSize.width
+        let scopeWidth = scopeField.isHidden ? 0 : ceil(scopeSize.width) + gap * 4 + hintSize.width * 2
         let width = min(max(leading + ceil(text.width) + scopeWidth + pad, chipMinWidth), bounds.width)
 
         chip.frame = NSRect(x: round((bounds.width - width) / 2), y: 0,
@@ -1576,7 +1670,14 @@ private final class SwitcherSearchBarView: NSView {
                              width: max(0, width - leading - pad - scopeWidth), height: textHeight)
         if !scopeField.isHidden {
             let sw = ceil(scopeSize.width), sh = ceil(scopeSize.height)
-            let hintX = width - pad - hintSize.width
+            let pinSide = hintSize.height + 2
+            pinView.frame = NSRect(x: width - pad - pinSide, y: round((height - pinSide) / 2), width: pinSide, height: pinSide)
+            pinIcon.frame = pinView.bounds.insetBy(dx: 3, dy: 3)
+            pinRing.frame = pinView.bounds
+            pinRing.path = CGPath(ellipseIn: pinView.bounds.insetBy(dx: 1, dy: 1), transform: nil)
+            pinRing.transform = CATransform3DMakeRotation(.pi / 2, 0, 0, 1)   // start at 12 o'clock
+            pinRing.transform = CATransform3DScale(pinRing.transform, 1, -1, 1)
+            let hintX = width - pad - pinSide - gap - hintSize.width
             scopeHint.frame = NSRect(x: hintX, y: round((height - hintSize.height) / 2),
                                      width: hintSize.width, height: hintSize.height)
             scopeHint.layer?.cornerRadius = 4
@@ -1584,6 +1685,8 @@ private final class SwitcherSearchBarView: NSView {
             scopeField.frame = NSRect(x: hintX - gap - sw, y: round((height - sh) / 2), width: sw, height: sh)
         }
         scopeHint.isHidden = scopeField.isHidden
+        pinView.isHidden = scopeField.isHidden
+        pinRing.strokeColor = NSColor.controlAccentColor.cgColor
         updateAppearance()
     }
 
@@ -1599,7 +1702,7 @@ private final class SwitcherSearchBarView: NSView {
     /// Width the chip needs for the magnifier, the query and the scope strip.
     var requiredWidth: CGFloat {
         let r = scopeField.attributedStringValue.boundingRect(with: NSSize(width: 10_000, height: 100), options: [.usesLineFragmentOrigin])
-        let hint = scopeField.isHidden ? 0 : Self.hintSize(textHeight: ceil(r.height)).width + chipSpacing
+        let hint = scopeField.isHidden ? 0 : Self.hintSize(textHeight: ceil(r.height)).width * 2 + chipSpacing * 2
         return chipPadding * 2 + iconSize + chipSpacing * 3 + ceil(field.intrinsicContentSize.width) + ceil(r.width) + hint + 10
     }
 
@@ -1624,9 +1727,103 @@ private final class SwitcherSearchBarView: NSView {
             ]))
         }
         scopeField.attributedStringValue = text
+        // The span of each name, measured on the same attributed text, for clicks.
+        var spans: [ClosedRange<CGFloat>] = []
+        var start = 0
+        for (i, name) in scopes.enumerated() {
+            if i > 0 { start += 3 }
+            let before = text.attributedSubstring(from: NSRange(location: 0, length: start)).size().width
+            let through = text.attributedSubstring(from: NSRange(location: 0, length: start + (name as NSString).length)).size().width
+            spans.append(before...through)
+            start += (name as NSString).length
+        }
+        scopeSpans = spans
         scopeField.setAccessibilityLabel(scopes.indices.contains(current) ? scopes[current] : nil)
         scopeField.isHidden = scopes.isEmpty
         needsLayout = true
+    }
+
+    /// Window point at the centre of a strip part (demo mode drives the mouse paths with it).
+    func windowPoint(of part: SwitcherView.StripPart) -> NSPoint? {
+        let r: NSRect
+        switch part {
+        case .search: r = icon.frame
+        case .step: r = scopeHint.frame
+        case .pin: r = pinView.frame
+        case .scope(let i):
+            guard scopeSpans.indices.contains(i) else { return nil }
+            let span = scopeSpans[i]
+            r = NSRect(x: scopeField.frame.minX + span.lowerBound, y: scopeField.frame.minY,
+                       width: span.upperBound - span.lowerBound, height: scopeField.frame.height)
+        }
+        return chip.convert(NSPoint(x: r.midX, y: r.midY), to: nil)
+    }
+
+    /// The strip part under a window point, if any: the magnifier, a scope name, ↑↓ or the pin.
+    func part(atWindowPoint point: NSPoint) -> SwitcherView.StripPart? {
+        let p = chip.convert(point, from: nil)
+        guard chip.bounds.contains(p) else { return nil }
+        if !pinView.isHidden, pinView.frame.insetBy(dx: -3, dy: -4).contains(p) { return .pin }
+        if !scopeHint.isHidden, scopeHint.frame.insetBy(dx: -3, dy: -4).contains(p) { return .step }
+        if !scopeField.isHidden {
+            let x = p.x - scopeField.frame.minX
+            if let i = scopeSpans.firstIndex(where: { $0.lowerBound - 6 <= x && x <= $0.upperBound + 6 }),
+               p.x >= scopeField.frame.minX - 6 { return .scope(i) }
+        }
+        if p.x < field.frame.minX + 4 { return .search }
+        return .search
+    }
+
+    /// Hover feedback: the scope name, ↑↓ or pin under the pointer brightens.
+    func hover(atWindowPoint point: NSPoint?) {
+        let part = point.flatMap { part(atWindowPoint: $0) }
+        guard part != hoveredPart else { return }
+        hoveredPart = part
+        icon.contentTintColor = part == .search ? .labelColor : .secondaryLabelColor
+        scopeHintIcon.contentTintColor = part == .step ? .labelColor : .secondaryLabelColor
+        if case .pinned = pinState {} else { pinIcon.contentTintColor = part == .pin ? .labelColor : .tertiaryLabelColor }
+        restyleScopes()
+    }
+
+    private func restyleScopes() {
+        guard !lastScopes.isEmpty else { return }
+        let text = NSMutableAttributedString(attributedString: scopeField.attributedStringValue)
+        var start = 0
+        for (i, name) in lastScopes.enumerated() {
+            if i > 0 { start += 3 }
+            let range = NSRange(location: start, length: (name as NSString).length)
+            let on = i == lastScopeIndex
+            let hot = hoveredPart == .scope(i)
+            text.addAttribute(.foregroundColor, value: on ? NSColor.labelColor : (hot ? NSColor.secondaryLabelColor : NSColor.tertiaryLabelColor), range: range)
+            start += range.length
+        }
+        scopeField.attributedStringValue = text
+    }
+
+    private var pinState: PinState = .idle
+
+    func setPin(_ state: PinState) {
+        guard state != pinState else { return }
+        pinState = state
+        pinRing.removeAllAnimations()
+        switch state {
+        case .idle:
+            pinRing.strokeEnd = 0
+            pinIcon.image = NSImage(systemSymbolName: "pin", accessibilityDescription: nil)
+            pinIcon.contentTintColor = hoveredPart == .pin ? .labelColor : .tertiaryLabelColor
+        case .counting(let duration):
+            pinIcon.contentTintColor = .secondaryLabelColor
+            let a = CABasicAnimation(keyPath: "strokeEnd")
+            a.fromValue = 0; a.toValue = 1; a.duration = duration
+            a.timingFunction = CAMediaTimingFunction(name: .linear)
+            pinRing.strokeEnd = 1
+            pinRing.add(a, forKey: "countdown")
+        case .pinned:
+            pinRing.strokeEnd = 1
+            pinIcon.image = NSImage(systemSymbolName: "pin.fill", accessibilityDescription: nil)
+            pinIcon.contentTintColor = .controlAccentColor
+        }
+        pinView.setAccessibilityValue(state == .pinned ? String(localized: "On") : String(localized: "Off"))
     }
 
     /// `nil`: not searching; the chip shows the placeholder.
