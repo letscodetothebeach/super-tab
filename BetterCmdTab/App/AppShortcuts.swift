@@ -9,8 +9,8 @@ import Carbon.HIToolbox
 // runtime engine; it reads the stored shortcut and decomposes it into a held
 // modifier + tap key (see `SwitcherController.pushHotkeyConfig`).
 extension BetterShortcuts.Name {
-    static let switchApps = Self("switchApps", default: .init(.tab, modifiers: .command))
-    static let switchWindows = Self("switchWindows", default: .init(.backtick, modifiers: .command))
+    static let switchApps = Self("switchApps", default: .init(.tab, modifiers: .option))
+    static let switchWindows = Self("switchWindows", default: .init(.backtick, modifiers: .option))
 
     /// Number of direct-activation slots. Mirrors `Preferences.directActivationSlotCount`.
     static let directActivateSlotCount = 9

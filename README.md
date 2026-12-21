@@ -1,29 +1,31 @@
-<div align="center">
+# Super Tab
 
-<img src=".github/og.png" alt="BetterCmdTab: the ⌘Tab macOS deserves" width="100%" />
+An ⌥Tab app switcher for macOS: hold Option, tap Tab, type to find any app — running or not — and let go.
+Native ⌘Tab is left alone.
 
-<p>
-  <a href="https://github.com/rokartur/BetterCmdTab/releases/latest"><img alt="Download" src="https://img.shields.io/badge/Download-F5F5F4?style=for-the-badge&logo=apple&logoColor=black"></a>
-  <a href="https://github.com/rokartur/BetterCmdTab/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/rokartur/BetterCmdTab?include_prereleases&style=for-the-badge&label=release&color=white&labelColor=4B4960"></a>
-  <a href="https://github.com/rokartur/BetterCmdTab/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/rokartur/BetterCmdTab/total?style=for-the-badge&color=white&labelColor=4B4960"></a>
-</p>
+Super Tab is a fork of [BetterCmdTab](https://github.com/rokartur/BetterCmdTab) by [@rokartur](https://github.com/rokartur), GPL-3.0.
+What changed from upstream so far:
 
-<a href="https://bettercmdtab.app">Website</a> · <a href="https://bettercmdtab.app/docs">Documentation</a> · <a href="README.zh-CN.md">简体中文</a>
+- Default trigger is ⌥Tab (apps) and ⌥` (windows) instead of ⌘Tab / ⌘`.
+- Letter hints are off by default, so typing starts a search right away.
+- App name, bundle ID (`com.letscodetothebeach.supertab`) and update source.
 
-</div>
+Internal names (target, folders, Swift types) still say BetterCmdTab, so upstream changes merge cleanly.
 
-A native ⌘Tab replacement for macOS. List, grid, or live window previews, with search, browser tabs, and window tiling built in. Free, open source, no telemetry.
+## Build
 
-## Install
+Requires Xcode 26 and macOS 13 or later.
 
 ```bash
-brew install --cask bettercmdtab        # stable
-brew install --cask bettercmdtab@beta   # beta
+xcodebuild -project BetterCmdTab.xcodeproj -scheme BetterCmdTab -configuration Release \
+  -derivedDataPath build CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= build
+open "build/Build/Products/Release/Super Tab.app"
 ```
 
-Or download the signed `.dmg` from [Releases](https://github.com/rokartur/BetterCmdTab/releases/latest). Requires macOS 13+.
+On first launch grant **Accessibility** in System Settings → Privacy & Security → Accessibility.
+An ad-hoc signed build gets a new signature each time, so macOS may ask again after a rebuild.
 
-On first launch, grant **Accessibility** in System Settings → Privacy & Security → Accessibility. Without it ⌘Tab does nothing.
+Merge upstream: `git fetch upstream && git merge upstream/main`.
 
 ## Features
 
@@ -70,4 +72,4 @@ Issues and pull requests welcome. Build and test instructions are in [CONTRIBUTI
 
 ## License
 
-[GPL v3](LICENSE). Built by [@rokartur](https://github.com/rokartur), inspired by [AltTab](https://alt-tab.app/), [Witch](https://manytricks.com/witch/), and [Contexts](https://contexts.co/).
+[GPL v3](LICENSE), same as upstream. See [NOTICE](NOTICE). Original work by [@rokartur](https://github.com/rokartur), inspired by [AltTab](https://alt-tab.app/), [Witch](https://manytricks.com/witch/), and [Contexts](https://contexts.co/).

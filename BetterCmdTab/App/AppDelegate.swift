@@ -76,12 +76,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // The pinned Ed25519 public key is the trust anchor for the signed
         // repo-identity manifest (see BetterUpdater README).
         BetterUpdater.bootstrap(configuration: .init(
-            owner: "rokartur",
-            repo: "BetterCmdTab",
+            owner: "letscodetothebeach",
+            repo: "super-tab",
             displayName: AppInfo.displayName,
-            bundleIdentifier: "pro.bettercmdtab.BetterCmdTab",
+            bundleIdentifier: "com.letscodetothebeach.supertab",
             pinnedPublicKeyBase64: "EdGQwfRFT04hggloIRmN2twIC/UIlM6yoAAzZ97jgcI=",
-            userAgentProduct: "BetterCmdTab-Updater",
+            userAgentProduct: "SuperTab-Updater",
             manifestRequired: true
         ))
 

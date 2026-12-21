@@ -1,0 +1,13 @@
+Super Tab
+Copyright 2026 letscodetothebeach
+
+Super Tab is a modified version of BetterCmdTab
+(https://github.com/rokartur/BetterCmdTab), Copyright (c) rokartur and
+contributors, licensed under the GNU General Public License v3.0.
+
+Super Tab is distributed under the same licence, GPL-3.0 (see LICENSE).
+The upstream history is kept in this repository; changes made for Super Tab
+are the commits after the fork point and are listed in git log.
+
+Swift package dependencies (BetterShortcuts, BetterPermissions,
+BetterSettings, BetterUpdater, by rokartur) are MIT-licensed.

@@ -2865,7 +2865,7 @@ final class Preferences: ObservableObject {
         self.showWindowlessApps = defaults.object(forKey: Keys.showWindowlessApps) as? Bool ?? true
         self.applicationsOnly = defaults.object(forKey: Keys.applicationsOnly) as? Bool ?? false
         self.fuzzySearchEnabled = defaults.object(forKey: Keys.fuzzySearchEnabled) as? Bool ?? true
-        self.letterHintsEnabled = defaults.object(forKey: Keys.letterHintsEnabled) as? Bool ?? true
+        self.letterHintsEnabled = defaults.object(forKey: Keys.letterHintsEnabled) as? Bool ?? false
 
         let dismissRaw = defaults.string(forKey: Keys.searchDismissMode)
         self.searchDismissMode = dismissRaw.flatMap(SearchDismissMode.init(rawValue:)) ?? .holdModifier
@@ -3038,7 +3038,7 @@ final class Preferences: ObservableObject {
         showWindowlessApps = defaults.object(forKey: Keys.showWindowlessApps) as? Bool ?? true
         applicationsOnly = defaults.object(forKey: Keys.applicationsOnly) as? Bool ?? false
         fuzzySearchEnabled = defaults.object(forKey: Keys.fuzzySearchEnabled) as? Bool ?? true
-        letterHintsEnabled = defaults.object(forKey: Keys.letterHintsEnabled) as? Bool ?? true
+        letterHintsEnabled = defaults.object(forKey: Keys.letterHintsEnabled) as? Bool ?? false
         searchDismissMode = defaults.string(forKey: Keys.searchDismissMode).flatMap(SearchDismissMode.init(rawValue:)) ?? .holdModifier
         stayOpenOnRelease = defaults.object(forKey: Keys.stayOpenOnRelease) as? Bool ?? false
         stayOpenOnQuickTap = defaults.object(forKey: Keys.stayOpenOnQuickTap) as? Bool ?? false

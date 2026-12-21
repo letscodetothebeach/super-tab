@@ -135,17 +135,17 @@ final class AboutSettingsViewController: SettingsTabViewController {
         let sourceCode = AboutResourceTileView(
             title: String(localized: "Source Code"),
             iconName: "chevron.left.forwardslash.chevron.right",
-            url: URL(string: "https://github.com/rokartur/BetterCmdTab")!
+            url: URL(string: "https://github.com/letscodetothebeach/super-tab")!
         )
         let issues = AboutResourceTileView(
             title: String(localized: "Report an Issue"),
             iconName: "exclamationmark.bubble.fill",
-            url: URL(string: "https://github.com/rokartur/BetterCmdTab/issues")!
+            url: URL(string: "https://github.com/letscodetothebeach/super-tab/issues")!
         )
         let releases = AboutResourceTileView(
             title: String(localized: "Releases"),
             iconName: "shippingbox.fill",
-            url: URL(string: "https://github.com/rokartur/BetterCmdTab/releases")!
+            url: URL(string: "https://github.com/letscodetothebeach/super-tab/releases")!
         )
 
         let grid = makeTileGrid(tiles: [sourceCode, issues, releases])
