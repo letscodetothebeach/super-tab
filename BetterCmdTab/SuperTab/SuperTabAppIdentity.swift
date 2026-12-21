@@ -63,11 +63,16 @@ enum SuperTabAppIdentity {
 
     /// Drops a running app with no window when a stand-in process of the same
     /// name has one: a PWA's launcher process next to the PWA itself.
-    nonisolated static func droppingWindowlessTwins<Row>(_ rows: [Row], name: (Row) -> String,
-                                                       hasWindow: (Row) -> Bool, isRunning: (Row) -> Bool,
-                                                       isStandIn: (Row) -> Bool = { _ in true }) -> [Row] {
-        let withWindow = Set(rows.filter { isRunning($0) && hasWindow($0) && isStandIn($0) }.map(name))
-        return rows.filter { !(isRunning($0) && !hasWindow($0) && withWindow.contains(name($0))) }
+    nonisolated static func droppingWindowlessTwins<Row>(_ rows: [Row], bundlePath: (Row) -> String?,
+                                                       standInTarget: (Row) -> String?,
+                                                       hasWindow: (Row) -> Bool, isRunning: (Row) -> Bool) -> [Row] {
+        // Only the stand-in's own launcher is a twin (matched by bundle path, not by name):
+        // OpenAI's ChatGPT.app stays when the ChatGPT PWA has a window.
+        let launchers = Set(rows.filter { isRunning($0) && hasWindow($0) }.compactMap(standInTarget))
+        return rows.filter { row in
+            guard isRunning(row), !hasWindow(row), let path = bundlePath(row) else { return true }
+            return !launchers.contains(path)
+        }
     }
 }
 

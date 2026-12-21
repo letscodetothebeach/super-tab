@@ -2613,9 +2613,11 @@ final class SwitcherController: SwitcherViewDelegate {
         guard appCollapseScope else { return rows }
         if effective.applicationsOnly {
             let collapsed = CatalogFilter.collapseToApplications(rows, preferVisible: sinksMinimizedWindows)
-            return SuperTabAppIdentity.droppingWindowlessTwins(collapsed, name: \.appName, hasWindow: { $0.window != nil },
-                                                                isRunning: { $0.pid != nil },
-                                                                isStandIn: { $0.app.map { SuperTabAppIdentity.ownAppURL(of: $0) != nil } ?? false })
+            return SuperTabAppIdentity.droppingWindowlessTwins(
+                collapsed,
+                bundlePath: { $0.app?.bundleURL?.resolvingSymlinksInPath().path },
+                standInTarget: { $0.app.flatMap { SuperTabAppIdentity.ownAppURL(of: $0) }?.resolvingSymlinksInPath().path },
+                hasWindow: { $0.window != nil }, isRunning: { $0.pid != nil })
         }
         guard !effective.groupedBundleIDs.isEmpty else { return rows }
         return CatalogFilter.collapseToApplications(rows, onlyBundleIDs: effective.groupedBundleIDs, preferVisible: sinksMinimizedWindows)

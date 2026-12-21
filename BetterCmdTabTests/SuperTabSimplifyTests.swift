@@ -67,11 +67,15 @@ struct SuperTabSimplifyTests {
 
     @Test("A windowless launcher next to the same-named app with a window is dropped (CASE-SW-12)")
     func twins() {
-        struct R { let name: String; let window: Bool; let running: Bool }
-        let rows = [R(name: "ChatGPT", window: true, running: true), R(name: "ChatGPT", window: false, running: true),
-                    R(name: "Finder", window: false, running: true), R(name: "Calculator", window: false, running: false)]
-        let kept = SuperTabAppIdentity.droppingWindowlessTwins(rows, name: \.name, hasWindow: \.window, isRunning: \.running)
-        #expect(kept.map(\.name) == ["ChatGPT", "Finder", "Calculator"])
+        struct R { let path: String; let target: String?; let window: Bool; let running: Bool }
+        let pwa = "/u/Applications/ChatGPT.app"
+        let rows = [R(path: "/u/Library/Application Support/firefoxpwa/runtime/Firefox.app", target: pwa, window: true, running: true),
+                    R(path: pwa, target: nil, window: false, running: true),                     // the PWA launcher: dropped
+                    R(path: "/Applications/ChatGPT.app", target: nil, window: false, running: true), // OpenAI's app: kept
+                    R(path: "/System/Library/CoreServices/Finder.app", target: nil, window: false, running: true)]
+        let kept = SuperTabAppIdentity.droppingWindowlessTwins(rows, bundlePath: \.path, standInTarget: \.target,
+                                                               hasWindow: \.window, isRunning: \.running)
+        #expect(kept.map(\.path) == [rows[0].path, "/Applications/ChatGPT.app", "/System/Library/CoreServices/Finder.app"])
     }
 
     // MARK: Search (SEA)
