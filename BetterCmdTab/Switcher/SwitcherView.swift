@@ -1732,7 +1732,7 @@ private final class SwitcherSearchBarView: NSView {
 
         pinView.wantsLayer = true
         pinIcon.image = NSImage(systemSymbolName: "pin", accessibilityDescription: nil)
-        pinIcon.symbolConfiguration = .init(pointSize: 9, weight: .semibold)
+        pinIcon.symbolConfiguration = .init(pointSize: 10, weight: .semibold)
         pinIcon.contentTintColor = .tertiaryLabelColor
         pinIcon.imageScaling = .scaleProportionallyDown
         pinView.addSubview(pinIcon)
@@ -1783,13 +1783,19 @@ private final class SwitcherSearchBarView: NSView {
                              width: max(0, width - leading - pad - scopeWidth), height: textHeight)
         if !scopeField.isHidden {
             let sw = ceil(scopeSize.width), sh = ceil(scopeSize.height)
-            let pinSide = hintSize.height + 2
+            // An even, whole-point square so the ring is a true circle on pixel bounds.
+            let pinSide = CGFloat(Int(hintSize.height + 2) / 2 * 2)
             pinView.frame = NSRect(x: width - pad - pinSide, y: round((height - pinSide) / 2), width: pinSide, height: pinSide)
-            pinIcon.frame = pinView.bounds.insetBy(dx: 3, dy: 3)
+            let glyph = pinSide - 5
+            pinIcon.frame = NSRect(x: (pinSide - glyph) / 2, y: (pinSide - glyph) / 2, width: glyph, height: glyph)
             pinRing.frame = pinView.bounds
-            pinRing.path = CGPath(ellipseIn: pinView.bounds.insetBy(dx: 1, dy: 1), transform: nil)
-            pinRing.transform = CATransform3DMakeRotation(.pi / 2, 0, 0, 1)   // start at 12 o'clock
-            pinRing.transform = CATransform3DScale(pinRing.transform, 1, -1, 1)
+            // Drawn clockwise from 12 o'clock as a path, no layer transform (that skewed it).
+            let c = CGPoint(x: pinSide / 2, y: pinSide / 2)
+            let ring = CGMutablePath()
+            ring.addArc(center: c, radius: pinSide / 2 - pinRing.lineWidth / 2 - 0.5,
+                        startAngle: .pi / 2, endAngle: .pi / 2 - 2 * .pi, clockwise: true)
+            pinRing.path = ring
+            pinRing.transform = CATransform3DIdentity
             let hintX = width - pad - pinSide - gap - hintSize.width
             scopeHint.frame = NSRect(x: hintX, y: round((height - hintSize.height) / 2),
                                      width: hintSize.width, height: hintSize.height)
@@ -1799,7 +1805,8 @@ private final class SwitcherSearchBarView: NSView {
         }
         scopeHint.isHidden = scopeField.isHidden
         pinView.isHidden = scopeField.isHidden
-        pinRing.strokeColor = NSColor.controlAccentColor.cgColor
+        // Quiet, like the rest of the strip: the label colour, not the accent.
+        pinRing.strokeColor = NSColor.secondaryLabelColor.cgColor
         updateAppearance()
     }
 
@@ -1934,7 +1941,7 @@ private final class SwitcherSearchBarView: NSView {
         case .pinned:
             pinRing.strokeEnd = 1
             pinIcon.image = NSImage(systemSymbolName: "pin.fill", accessibilityDescription: nil)
-            pinIcon.contentTintColor = .controlAccentColor
+            pinIcon.contentTintColor = .labelColor
         }
         pinView.setAccessibilityValue(state == .pinned ? String(localized: "On") : String(localized: "Off"))
     }

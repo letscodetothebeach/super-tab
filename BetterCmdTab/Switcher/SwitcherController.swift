@@ -2656,7 +2656,7 @@ final class SwitcherController: SwitcherViewDelegate {
     private func applyApplicationsOnly(_ rows: [SwitcherRow], panelScopeFilter: Bool = true) -> [SwitcherRow] {
         // Super Tab: Open Windows keeps window rows only, on every rebuild path (reveal,
         // snapshot, visible refresh), before the per-app collapse (REQ-SC-08).
-        let rows = panelScopeFilter && panelScope == .openWindows ? SuperTabScopeRows.openWindowRows(rows) : rows
+        let rows = panelScopeFilter && panelScope == .currentSpace ? SuperTabScopeRows.openWindowRows(rows) : rows
         guard appCollapseScope else { return rows }
         if effective.applicationsOnly {
             let collapsed = CatalogFilter.collapseToApplications(rows, preferVisible: sinksMinimizedWindows)
@@ -3248,7 +3248,7 @@ final class SwitcherController: SwitcherViewDelegate {
         var apps = AppCatalog.fastAppList(orderedBy: mru.order, regularApps: cache.regularApps(),
                                           filter: activeFilterConfig, windowedPids: cache.windowedPids())
         if let pid = activeFilterConfig?.excludedPid { apps.removeAll { $0.pid == pid } }
-        if panelScope == .openWindows {
+        if panelScope == .currentSpace {
             // A quick tap must not land on an app whose windows are all closed (REQ-SC-08).
             let open = Set(SuperTabScopeRows.openWindowRows(cache.rows(orderedBy: mru.order, filter: activeFilterConfig)).compactMap(\.pid))
             apps.removeAll { !open.contains($0.pid) }
@@ -3994,7 +3994,7 @@ final class SwitcherController: SwitcherViewDelegate {
         cache.setPanelVisible(true)
         dockBadgeObserver.start(enabled: readsDock)
         // Super Tab: a Dock default scope also needs its launch tiles.
-        if panelScope == .dock || panelScope == .openWindows { rebuildRowsForPanelScope(showScopeBar: false, keepSelection: true) }
+        if panelScope == .dock || panelScope == .currentSpace { rebuildRowsForPanelScope(showScopeBar: false, keepSelection: true) }
         // Inline browser-tab mode: start scanning the visible browser windows'
         // tabs now so the rows expand as soon as Apple Events answers. Self-
         // guards on the pref; a no-op on the cold (placeholder) branch since

@@ -6,10 +6,8 @@ import AppKit
 /// What the open switcher lists. ↑ narrows, ↓ widens:
 /// This Space → All Apps → Dock.
 enum PanelScope: String, CaseIterable, Sendable {
-    /// Apps with at least one open window (not minimized, not hidden) on the
-    /// current Space. An app whose windows are all closed is left out (SCO-004).
-    case openWindows
-    /// Apps with a window on the Space you are looking at (every display's current Space).
+    /// Apps with at least one open window (not minimized, not hidden) on the Space you
+    /// are looking at; an app whose windows are all closed is left out (REQ-SC-08, 0.2.4).
     case currentSpace
     /// Every running app, on every Space. Same as the classic ⌘Tab list.
     case allApps
@@ -19,7 +17,6 @@ enum PanelScope: String, CaseIterable, Sendable {
 
     var displayName: String {
         switch self {
-        case .openWindows: return String(localized: "Open Windows")
         case .currentSpace: return String(localized: "This Space")
         case .allApps: return String(localized: "All Apps")
         case .dock: return String(localized: "Dock")
@@ -28,10 +25,15 @@ enum PanelScope: String, CaseIterable, Sendable {
 
     /// The Space filter this scope asks of the catalog.
     var spaceScope: SpaceScope {
-        self == .currentSpace || self == .openWindows ? .visibleSpaces : .allSpaces
+        self == .currentSpace ? .visibleSpaces : .allSpaces
     }
 
-    /// The next scope in the cycle; wraps at both ends (Open Windows → Space → All → Dock → Open Windows).
+    /// A saved scope name; 0.2.1–0.2.3's "openWindows" became This Space.
+    static func saved(_ raw: String) -> PanelScope? {
+        raw == "openWindows" ? .currentSpace : PanelScope(rawValue: raw)
+    }
+
+    /// The next scope in the cycle; wraps at both ends (Space → All → Dock → Space).
     func stepped(by delta: Int) -> PanelScope {
         let all = Self.allCases
         let i = all.firstIndex(of: self) ?? 0
@@ -65,7 +67,7 @@ enum OpenScopeMode: Equatable, Sendable {
 
     init?(rawValue: String) {
         if rawValue == "remember" { self = .remember; return }
-        guard let scope = PanelScope(rawValue: rawValue) else { return nil }
+        guard let scope = PanelScope.saved(rawValue) else { return nil }
         self = .fixed(scope)
     }
 
@@ -128,7 +130,7 @@ enum SuperTabPrefs {
 
     /// The scope the switcher was last left on (saved on every change, so Esc keeps it too).
     static var lastPanelScope: PanelScope {
-        get { UserDefaults.standard.string(forKey: Keys.lastPanelScope).flatMap(PanelScope.init(rawValue:)) ?? .allApps }
+        get { UserDefaults.standard.string(forKey: Keys.lastPanelScope).flatMap(PanelScope.saved) ?? .allApps }
         set { UserDefaults.standard.set(newValue.rawValue, forKey: Keys.lastPanelScope) }
     }
 
