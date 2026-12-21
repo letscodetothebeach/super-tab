@@ -1484,6 +1484,10 @@ private final class SwitcherSearchBarView: NSView {
     private let field = NSTextField(labelWithString: "")
     /// Super Tab: the three scopes, the current one in full label color, drawn after the query.
     private let scopeField = NSTextField(labelWithString: "")
+    /// Super Tab: a small key cap with ↑↓ after the scope names, so the strip reads as
+    /// "the arrow keys switch these" — a keyboard hint, not a control.
+    private let scopeHint = NSView()
+    private let scopeHintIcon = NSImageView()
     private var lastQuery: String??
     private var lastScopes: [String] = []
     private var lastScopeIndex = -1
@@ -1524,9 +1528,21 @@ private final class SwitcherSearchBarView: NSView {
         scopeField.textColor = .secondaryLabelColor
         scopeField.isHidden = true
 
+        scopeHint.wantsLayer = true
+        scopeHint.layer?.cornerCurve = .continuous
+        scopeHint.layer?.borderWidth = 1
+        scopeHint.isHidden = true
+        scopeHintIcon.image = NSImage(systemSymbolName: "arrow.up.arrow.down", accessibilityDescription: nil)
+        scopeHintIcon.symbolConfiguration = .init(pointSize: 9, weight: .semibold)
+        scopeHintIcon.contentTintColor = .secondaryLabelColor
+        scopeHintIcon.imageScaling = .scaleProportionallyDown
+        scopeHint.addSubview(scopeHintIcon)
+        scopeHint.setAccessibilityElement(false)
+
         chip.addSubview(icon)
         chip.addSubview(field)
         chip.addSubview(scopeField)
+        chip.addSubview(scopeHint)
         addSubview(chip)
         update(query: "")
     }
@@ -1546,7 +1562,8 @@ private final class SwitcherSearchBarView: NSView {
             let r = scopeField.attributedStringValue.boundingRect(with: NSSize(width: 10_000, height: 100), options: [.usesLineFragmentOrigin])
             return NSSize(width: ceil(r.width) + 4, height: ceil(r.height))
         }()
-        let scopeWidth = scopeField.isHidden ? 0 : ceil(scopeSize.width) + gap * 2
+        let hintSize = scopeField.isHidden ? NSSize.zero : Self.hintSize(textHeight: scopeSize.height)
+        let scopeWidth = scopeField.isHidden ? 0 : ceil(scopeSize.width) + gap * 3 + hintSize.width
         let width = min(max(leading + ceil(text.width) + scopeWidth + pad, chipMinWidth), bounds.width)
 
         chip.frame = NSRect(x: round((bounds.width - width) / 2), y: 0,
@@ -1559,8 +1576,14 @@ private final class SwitcherSearchBarView: NSView {
                              width: max(0, width - leading - pad - scopeWidth), height: textHeight)
         if !scopeField.isHidden {
             let sw = ceil(scopeSize.width), sh = ceil(scopeSize.height)
-            scopeField.frame = NSRect(x: width - pad - sw, y: round((height - sh) / 2), width: sw, height: sh)
+            let hintX = width - pad - hintSize.width
+            scopeHint.frame = NSRect(x: hintX, y: round((height - hintSize.height) / 2),
+                                     width: hintSize.width, height: hintSize.height)
+            scopeHint.layer?.cornerRadius = 4
+            scopeHintIcon.frame = scopeHint.bounds.insetBy(dx: 2, dy: 2)
+            scopeField.frame = NSRect(x: hintX - gap - sw, y: round((height - sh) / 2), width: sw, height: sh)
         }
+        scopeHint.isHidden = scopeField.isHidden
         updateAppearance()
     }
 
@@ -1576,7 +1599,14 @@ private final class SwitcherSearchBarView: NSView {
     /// Width the chip needs for the magnifier, the query and the scope strip.
     var requiredWidth: CGFloat {
         let r = scopeField.attributedStringValue.boundingRect(with: NSSize(width: 10_000, height: 100), options: [.usesLineFragmentOrigin])
-        return chipPadding * 2 + iconSize + chipSpacing * 3 + ceil(field.intrinsicContentSize.width) + ceil(r.width) + 10
+        let hint = scopeField.isHidden ? 0 : Self.hintSize(textHeight: ceil(r.height)).width + chipSpacing
+        return chipPadding * 2 + iconSize + chipSpacing * 3 + ceil(field.intrinsicContentSize.width) + ceil(r.width) + hint + 10
+    }
+
+    /// The ↑↓ key cap: as tall as the scope text, a little wider than tall.
+    private static func hintSize(textHeight: CGFloat) -> NSSize {
+        let h = max(14, ceil(textHeight))
+        return NSSize(width: h + 4, height: h)
     }
 
     func update(scopes: [String], current: Int) {
@@ -1642,5 +1672,7 @@ private final class SwitcherSearchBarView: NSView {
         let dark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         let base = dark ? NSColor.white : NSColor.black
         chip.layer?.backgroundColor = base.withAlphaComponent(dark ? 0.10 : 0.06).cgColor
+        scopeHint.layer?.backgroundColor = base.withAlphaComponent(dark ? 0.08 : 0.05).cgColor
+        scopeHint.layer?.borderColor = base.withAlphaComponent(dark ? 0.22 : 0.16).cgColor
     }
 }
