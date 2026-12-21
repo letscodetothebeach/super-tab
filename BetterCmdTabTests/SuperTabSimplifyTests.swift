@@ -26,6 +26,9 @@ struct SuperTabSimplifyTests {
         let chatgpt = URL(fileURLWithPath: "/Users/x/Applications/ChatGPT.app")
         let installed = ["ChatGPT": chatgpt, "Firefox": URL(fileURLWithPath: "/Applications/Firefox.app")]
         #expect(SuperTabAppIdentity.ownAppURL(processName: "ChatGPT", bundleURL: runtime, installed: installed) == chatgpt)
+        // An app in /Applications whose process name differs (Xcode-beta runs as "Xcode") is itself.
+        #expect(SuperTabAppIdentity.ownAppURL(processName: "Xcode", bundleURL: URL(fileURLWithPath: "/Applications/Xcode-beta.app"),
+                                              installed: ["Xcode": URL(fileURLWithPath: "/Applications/Xcode.app")]) == nil)
         // A normal app keeps its own bundle.
         #expect(SuperTabAppIdentity.ownAppURL(processName: "Firefox", bundleURL: URL(fileURLWithPath: "/Applications/Firefox.app"), installed: installed) == nil)
         // No installed app by that name: keep the bundle.

@@ -2477,9 +2477,10 @@ final class SwitcherController: SwitcherViewDelegate {
     /// in every scope; only the order differs (REQ-SE-03).
     private func outOfScopeRunningRows() -> [SwitcherRow] {
         guard panelScope != .allApps else { return [] }
-        let inScope = Set(baseRows.compactMap(\.bundleIdentifier))
-        return applyApplicationsOnly(filterQuitting(cache.rows(orderedBy: mru.order, filter: scopeBaseConfig)))
-            .filter { row in row.bundleIdentifier.map { !inScope.contains($0) } ?? false }
+        // By process: PWAs share one bundle ID (si.filips.firefoxpwa.runtime).
+        let inScope = Set(baseRows.compactMap(\.pid))
+        return applyApplicationsOnly(filterQuitting(cache.rows(orderedBy: mru.order, filter: scopeBaseConfig)), panelScopeFilter: false)
+            .filter { row in row.pid.map { !inScope.contains($0) } ?? false }
     }
 
     /// The strip is shown for the app switcher only (not a scoped shortcut).
@@ -2494,10 +2495,6 @@ final class SwitcherController: SwitcherViewDelegate {
         guard phase == .visible else { return }
         var next = filterQuitting(cache.rows(orderedBy: mru.order, filter: activeFilterConfig))
         if let scope = activeScope { next = scopeFiltered(next, scope: scope) }
-        if panelScope == .openWindows {
-            // Window rows only, before apps collapse: an app counts when one of its windows is open here.
-            next = next.filter { $0.window != nil && !$0.isMinimized && !$0.isHidden && !$0.isPlaceholder }
-        }
         var built = applyBrowserTabMRU(expandBrowserTabs(applyApplicationsOnly(applyPerAppWindowMRU(applyWindowMRUSort(next)))))
         if panelScope == .dock {
             let ids = CatalogFilter.dockBundleIDs()
@@ -2609,11 +2606,16 @@ final class SwitcherController: SwitcherViewDelegate {
     /// global toggle is on (that's the whole point of ⌘` — see the user's per-app
     /// vs per-window split). All other scopes (and plain ⌘Tab) collapse.
     /// Apps whose rule groups their windows (#253) collapse on the same paths, alone.
-    private func applyApplicationsOnly(_ rows: [SwitcherRow]) -> [SwitcherRow] {
+    private func applyApplicationsOnly(_ rows: [SwitcherRow], panelScopeFilter: Bool = true) -> [SwitcherRow] {
+        // Super Tab: Open Windows keeps window rows only, on every rebuild path (reveal,
+        // snapshot, visible refresh), before the per-app collapse (REQ-SC-08).
+        let rows = panelScopeFilter && panelScope == .openWindows ? SuperTabScopeRows.openWindowRows(rows) : rows
         guard appCollapseScope else { return rows }
         if effective.applicationsOnly {
             let collapsed = CatalogFilter.collapseToApplications(rows, preferVisible: sinksMinimizedWindows)
-            return SuperTabAppIdentity.droppingWindowlessTwins(collapsed, name: \.appName, hasWindow: { $0.window != nil }, isRunning: { $0.pid != nil })
+            return SuperTabAppIdentity.droppingWindowlessTwins(collapsed, name: \.appName, hasWindow: { $0.window != nil },
+                                                                isRunning: { $0.pid != nil },
+                                                                isStandIn: { $0.app.map { SuperTabAppIdentity.ownAppURL(of: $0) != nil } ?? false })
         }
         guard !effective.groupedBundleIDs.isEmpty else { return rows }
         return CatalogFilter.collapseToApplications(rows, onlyBundleIDs: effective.groupedBundleIDs, preferVisible: sinksMinimizedWindows)
@@ -3195,6 +3197,11 @@ final class SwitcherController: SwitcherViewDelegate {
         var apps = AppCatalog.fastAppList(orderedBy: mru.order, regularApps: cache.regularApps(),
                                           filter: activeFilterConfig, windowedPids: cache.windowedPids())
         if let pid = activeFilterConfig?.excludedPid { apps.removeAll { $0.pid == pid } }
+        if panelScope == .openWindows {
+            // A quick tap must not land on an app whose windows are all closed (REQ-SC-08).
+            let open = Set(SuperTabScopeRows.openWindowRows(cache.rows(orderedBy: mru.order, filter: activeFilterConfig)).compactMap(\.pid))
+            apps.removeAll { !open.contains($0.pid) }
+        }
         return apps
     }
     private func advance(by delta: Int, wrap: Bool) {
