@@ -42,6 +42,11 @@ final class AppearanceSettingsViewController: SettingsTabViewController {
     private let radiusValueLabel = NSTextField(labelWithString: "")
     private let animationsSwitch = PreferenceSwitch(bind: \.animationsEnabled)
     private let fadeInSlider = NSSlider()
+    // Super Tab
+    private let motionSlider = NSSlider()
+    private let motionValueField = NSTextField()
+    private let scopeArrowsSwitch = NSSwitch()
+    private let defaultScopePopup = NSPopUpButton()
     private let fadeInValueField = NSTextField()
     private let fadeOutSlider = NSSlider()
     private let fadeOutValueField = NSTextField()
@@ -260,6 +265,7 @@ final class AppearanceSettingsViewController: SettingsTabViewController {
         addRow(to: fade, title: fadeOutTitle,
                subtitle: String(localized: "How long the panel fades out when the switcher closes. 0 hides it instantly."),
                accessory: fadeOutStack, searchItemID: SearchID.fadeOut)
+        addSuperTabSection()
         // What the switcher lists and when it appears lives under the Switcher
         // tab; browser tab previews sit with the other browser-tab rows under
         // Tabs.
@@ -697,6 +703,65 @@ final class AppearanceSettingsViewController: SettingsTabViewController {
 
     @objc private func opacityValueCommitted(_ sender: NSTextField) {
         commitInteger(sender, to: \.panelOpacity, clamp: Preferences.clampOpacity)
+    }
+
+    // MARK: Super Tab
+
+    private func addSuperTabSection() {
+        let section = addSection(title: String(localized: "Super Tab"))
+        let motionTitle = String(localized: "Motion speed")
+        let motionStack = makeValueSlider(motionSlider, field: motionValueField,
+                                          range: SuperTabPrefs.motionDurationRange, unit: "ms",
+                                          label: motionTitle,
+                                          sliderAction: #selector(motionChanged(_:)),
+                                          fieldAction: #selector(motionValueCommitted(_:)))
+        Self.applyInteger(SuperTabPrefs.motionDurationMs, slider: motionSlider, field: motionValueField)
+        addRow(to: section, title: motionTitle,
+               subtitle: String(localized: "How long the selection and the panel take to glide. 0 moves instantly."),
+               accessory: motionStack)
+
+        scopeArrowsSwitch.controlSize = .small
+        scopeArrowsSwitch.state = SuperTabPrefs.arrowKeysCycleScope ? .on : .off
+        scopeArrowsSwitch.target = self
+        scopeArrowsSwitch.action = #selector(scopeArrowsChanged(_:))
+        addRow(to: section, title: String(localized: "↑ ↓ switch scope"),
+               subtitle: String(localized: "While the switcher is open, ↑ and ↓ move between This Space, All Apps and Dock."),
+               accessory: scopeArrowsSwitch)
+
+        defaultScopePopup.controlSize = .small
+        defaultScopePopup.removeAllItems()
+        for scope in PanelScope.allCases {
+            defaultScopePopup.addItem(withTitle: scope.displayName)
+            defaultScopePopup.lastItem?.representedObject = scope.rawValue
+        }
+        defaultScopePopup.selectItem(at: PanelScope.allCases.firstIndex(of: SuperTabPrefs.defaultPanelScope) ?? 1)
+        defaultScopePopup.target = self
+        defaultScopePopup.action = #selector(defaultScopeChanged(_:))
+        addRow(to: section, title: String(localized: "Open on"),
+               subtitle: String(localized: "The scope the switcher shows when it opens."),
+               accessory: defaultScopePopup)
+    }
+
+    @objc private func motionChanged(_ sender: NSSlider) {
+        SuperTabPrefs.motionDurationMs = sender.integerValue
+        motionValueField.stringValue = String(SuperTabPrefs.motionDurationMs)
+    }
+
+    @objc private func motionValueCommitted(_ sender: NSTextField) {
+        if let value = Int(sender.stringValue.trimmingCharacters(in: .whitespaces)) {
+            SuperTabPrefs.motionDurationMs = value
+        }
+        Self.applyInteger(SuperTabPrefs.motionDurationMs, slider: motionSlider, field: motionValueField)
+    }
+
+    @objc private func scopeArrowsChanged(_ sender: NSSwitch) {
+        SuperTabPrefs.arrowKeysCycleScope = sender.state == .on
+    }
+
+    @objc private func defaultScopeChanged(_ sender: NSPopUpButton) {
+        if let raw = sender.selectedItem?.representedObject as? String, let scope = PanelScope(rawValue: raw) {
+            SuperTabPrefs.defaultPanelScope = scope
+        }
     }
 
     @objc private func fadeInChanged(_ sender: NSSlider) {

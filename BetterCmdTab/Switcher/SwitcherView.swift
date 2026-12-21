@@ -203,6 +203,11 @@ final class SwitcherView: NSView {
     /// the firing shortcut's overrides instead of the global preferences.
     private var effective: EffectiveSettings = .defaults
 
+    /// Super Tab: the scope name shown at the right of the search chip.
+    func setScopeLabel(_ text: String?) {
+        searchBar.update(scope: text)
+    }
+
     func configure(rows: [SwitcherRow], labels: [String], selectedIndex: Int, metrics: SwitcherMetrics, effective: EffectiveSettings, highlightPrefix: String = "", searchActive: Bool = false, searchQuery: String = "", tabStripItems: [TabStripItem]? = nil, tabStripSelectedIndex: Int = 0) {
         applyPanelAppearance(effective.panelAppearance)
         CATransaction.begin()
@@ -1455,7 +1460,10 @@ private final class SwitcherSearchBarView: NSView {
     private let chip = NSView()
     private let icon = NSImageView()
     private let field = NSTextField(labelWithString: "")
+    /// Super Tab: the current scope ("This Space", "All Apps", "Dock"), drawn after the query.
+    private let scopeField = NSTextField(labelWithString: "")
     private var lastQuery: String?
+    private var lastScope: String?
     // A sentence-long hint stretched the empty chip wider than any query ever makes it;
     // the magnifier already says what the field does. Reuses a string the catalog
     // already carries, so no translation is lost.
@@ -1489,8 +1497,13 @@ private final class SwitcherSearchBarView: NSView {
         // created once, so the init font is only the pre-first-reveal default.
         field.font = .systemFont(ofSize: 14, weight: .medium)
 
+        scopeField.font = .systemFont(ofSize: 12, weight: .semibold)
+        scopeField.textColor = .secondaryLabelColor
+        scopeField.isHidden = true
+
         chip.addSubview(icon)
         chip.addSubview(field)
+        chip.addSubview(scopeField)
         addSubview(chip)
         update(query: "")
     }
@@ -1504,7 +1517,9 @@ private final class SwitcherSearchBarView: NSView {
         let gap = chipSpacing
         let leading = pad + iconSize + gap
         let text = field.intrinsicContentSize   // measured once: this runs per keystroke
-        let width = min(max(leading + ceil(text.width) + pad, chipMinWidth), bounds.width)
+        let scopeSize = scopeField.isHidden ? .zero : scopeField.intrinsicContentSize
+        let scopeWidth = scopeField.isHidden ? 0 : ceil(scopeSize.width) + gap * 2
+        let width = min(max(leading + ceil(text.width) + scopeWidth + pad, chipMinWidth), bounds.width)
 
         chip.frame = NSRect(x: round((bounds.width - width) / 2), y: 0,
                             width: width, height: height)
@@ -1513,7 +1528,11 @@ private final class SwitcherSearchBarView: NSView {
                             width: iconSize, height: iconSize)
         let textHeight = ceil(text.height)
         field.frame = NSRect(x: leading, y: round((height - textHeight) / 2),
-                             width: max(0, width - leading - pad), height: textHeight)
+                             width: max(0, width - leading - pad - scopeWidth), height: textHeight)
+        if !scopeField.isHidden {
+            let sw = ceil(scopeSize.width), sh = ceil(scopeSize.height)
+            scopeField.frame = NSRect(x: width - pad - sw, y: round((height - sh) / 2), width: sw, height: sh)
+        }
         updateAppearance()
     }
 
@@ -1526,6 +1545,14 @@ private final class SwitcherSearchBarView: NSView {
     /// badge repaint) don't dirty the text field or the chip's width. The guard
     /// compares the query and not what's rendered, or a query that happens to
     /// equal the placeholder would be drawn in placeholder gray.
+    func update(scope: String?) {
+        guard lastScope != scope else { return }
+        lastScope = scope
+        scopeField.stringValue = scope.map { "· \($0)" } ?? ""
+        scopeField.isHidden = scope == nil
+        needsLayout = true
+    }
+
     func update(query: String) {
         guard lastQuery != query else { return }
         lastQuery = query

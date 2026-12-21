@@ -11,7 +11,8 @@ import AppKit
 /// less motion.
 @MainActor
 enum SwitcherMotion {
-    static let duration: TimeInterval = 0.16
+    /// Super Tab: tunable in Settings › Appearance › Motion (default 160 ms).
+    static var duration: TimeInterval { TimeInterval(SuperTabPrefs.motionDurationMs) / 1000 }
     static let timing = CAMediaTimingFunction(name: .easeOut)
 
     /// Off when the user turned switcher animations off, or when macOS-wide

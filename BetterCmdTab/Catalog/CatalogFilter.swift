@@ -23,7 +23,7 @@ enum CatalogFilter {
         let showMinimized: Bool
         let showHidden: Bool
         let showWindowless: Bool
-        let spaceScope: SpaceScope
+        var spaceScope: SpaceScope
         let sortOrder: SwitcherSortOrder
         /// Sink hidden apps to the end via `statusPriority` bucketing (not
         /// `filteredRows`; `showHidden` still governs whether they appear).
@@ -41,11 +41,13 @@ enum CatalogFilter {
         var excludedPid: pid_t?
         /// `excludedPid`'s bundle, kept from the trigger: a pid lookup misses apps whose launcher execs (#209).
         var excludedBundleID: String?
+        /// Super Tab Dock scope: keep only apps kept in the Dock, in Dock order.
+        var dockOnly: Bool = false
 
         /// No preference filtering and no reordering, so the filters skip that
         /// work. `filteredRows` still drops `excludedPid`.
         var isIdentity: Bool {
-            hideModes.isEmpty && pinned.isEmpty && showMinimized && showHidden && showWindowless && spaceScope == .allSpaces && sortOrder == .mru
+            hideModes.isEmpty && pinned.isEmpty && showMinimized && showHidden && showWindowless && spaceScope == .allSpaces && sortOrder == .mru && !dockOnly
         }
     }
 
@@ -155,6 +157,12 @@ enum CatalogFilter {
         filtered = pinnedToFront(filtered, cfg.pinned)
         if cfg.spaceScope != .allSpaces {
             filtered = filterToAllowedSpaces(filtered, spaces)
+        }
+        if cfg.dockOnly {
+            let ids = dockBundleIDs()
+            let kept = Set(ids)
+            filtered = sortedByDock(filtered.filter { $0.bundleIdentifier.map(kept.contains) ?? false },
+                                    dockBundleIDs: ids, bundleID: { $0.bundleIdentifier }, pid: { $0.pid })
         }
         return filtered
     }

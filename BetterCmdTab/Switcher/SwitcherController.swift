@@ -507,6 +507,10 @@ final class SwitcherController: SwitcherViewDelegate {
     /// `pushPanelKeyBindings` and `panelActionSpecs` (secure-input native path).
     /// Defaults to `.switchApps` — the profile the gesture-opened apps switcher uses.
     private var activeTarget: SwitchTarget = .switchApps
+    /// Super Tab: the scope ↑/↓ cycles through while the panel is open.
+    private var panelScope: PanelScope = .allApps
+    /// The filter config resolved for this trigger before any Super Tab scope was applied.
+    private var scopeBaseConfig: CatalogFilter.Config?
     /// Last keycode→action map and search / tab-drill keycodes pushed to the tap,
     /// so an unchanged push (the common case) skips the cross-thread lock write.
     private var lastPanelKeyMap: [Int64: HotkeyTap.PanelActionKey] = [:]
@@ -1193,8 +1197,20 @@ final class SwitcherController: SwitcherViewDelegate {
             (.panelUp(for: key), .up),
             (.panelDown(for: key), .down),
         ]
+        // Super Tab: the tap matches these by keycode alone, so with an ⌥Tab trigger a ⌘W
+        // binding would fire on a bare W and eat the letter from type-to-search. Keep only
+        // bindings whose modifiers are all part of the held trigger (⌘W under ⌘Tab, ⌥W under ⌥Tab).
+        let triggerName: BetterShortcuts.Name? = switch activeTarget {
+        case .switchApps: .switchApps
+        case .switchWindows: .switchWindows
+        default: nil   // scoped shortcuts keep upstream behaviour
+        }
+        let holdModifiers = triggerName.flatMap { BetterShortcuts.getShortcut(for: $0) }?.modifiers
+            .intersection([.command, .option, .control, .shift])
         for (name, action) in pairs {
             guard let shortcut = BetterShortcuts.getShortcut(for: name) else { continue }
+            let bindingModifiers = shortcut.modifiers.intersection([.command, .option, .control, .shift])
+            if let holdModifiers, !bindingModifiers.isEmpty, !holdModifiers.isSuperset(of: bindingModifiers) { continue }
             // First-wins on a keycode collision (a profile may bind two actions to
             // the same key). Matches the secure-input native-chord dedupe
             // (`computeNativeOverridePlan`), which is also first-wins.
@@ -2262,6 +2278,65 @@ final class SwitcherController: SwitcherViewDelegate {
         // Apply this profile's in-panel action keys (#5) for the reveal; the
         // change-guard skips the tap write when the map is unchanged.
         pushPanelKeyBindings()
+        // Super Tab: every trigger opens on the default scope.
+        panelScope = .allApps
+        scopeBaseConfig = activeFilterConfig
+        if case .switchApps = target, SuperTabPrefs.defaultPanelScope != .allApps {
+            applyPanelScopeFilter(SuperTabPrefs.defaultPanelScope)
+        }
+    }
+
+    // MARK: - Super Tab scope cycling
+
+    /// ↑/↓ change the scope only in the app switcher, outside drill-ins and
+    /// scoped shortcuts, and not in the list layout where they move between rows.
+    private var arrowsCyclePanelScope: Bool {
+        guard SuperTabPrefs.arrowKeysCycleScope, case .switchApps = activeTarget else { return false }
+        return activeScope == nil && !tabDrillActive && currentMetrics.layoutMode != .list
+    }
+
+    /// Point `activeFilterConfig` at `scope`. All Apps under an all-Spaces base
+    /// restores the untouched config, so the default path keeps its fast paths.
+    private func applyPanelScopeFilter(_ scope: PanelScope) {
+        panelScope = scope
+        let base = scopeBaseConfig ?? CatalogFilter.config()
+        if scope == .allApps, base.spaceScope == .allSpaces, !base.dockOnly {
+            activeFilterConfig = scopeBaseConfig
+            return
+        }
+        var cfg = base
+        cfg.spaceScope = scope.spaceScope
+        cfg.dockOnly = scope == .dock
+        activeFilterConfig = cfg
+    }
+
+    private func cyclePanelScope(by delta: Int) {
+        let next = panelScope.stepped(by: delta)
+        guard next != panelScope else { return }
+        applyPanelScopeFilter(next)
+        rebuildRowsForPanelScope(showScopeBar: true)
+    }
+
+    /// Rebuild the visible rows for `panelScope`, adding launch tiles for Dock
+    /// apps that are not running when the scope is Dock.
+    private func rebuildRowsForPanelScope(showScopeBar: Bool) {
+        guard phase == .visible else { return }
+        var next = filterQuitting(cache.rows(orderedBy: mru.order, filter: activeFilterConfig))
+        if let scope = activeScope { next = scopeFiltered(next, scope: scope) }
+        var built = applyBrowserTabMRU(expandBrowserTabs(applyApplicationsOnly(applyPerAppWindowMRU(applyWindowMRUSort(next)))))
+        if panelScope == .dock {
+            let ids = CatalogFilter.dockBundleIDs()
+            let running = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
+            built = CatalogFilter.sortedByDock(
+                built + DockApps.launchableRows(dockBundleIDs: ids, runningBundleIDs: running),
+                dockBundleIDs: ids, bundleID: { $0.bundleIdentifier }, pid: { $0.pid })
+        }
+        baseRows = built
+        eachSwitcher { $0.setScopeLabel(panelScope.displayName) }
+        if showScopeBar, !searchActive, Preferences.shared.fuzzySearchEnabled {
+            enterSearch()
+        }
+        refreshDisplay(resetSelectionToTop: true)
     }
 
     /// Open the switcher already filtered to `scope` (#3). Driven by a user
@@ -2587,8 +2662,10 @@ final class SwitcherController: SwitcherViewDelegate {
                enterWindowDrillIfEligible() {
                 break
             }
+            if arrowsCyclePanelScope { cyclePanelScope(by: 1); break }
             advanceVerticalOrLinear(by: 1)
         case .prevRow:
+            if arrowsCyclePanelScope { cyclePanelScope(by: -1); break }
             advanceVerticalOrLinear(by: -1)
         case .spatialRight:
             advanceHorizontal(by: 1)
@@ -3665,6 +3742,7 @@ final class SwitcherController: SwitcherViewDelegate {
         preparePanels(on: sessionScreen)
         currentMetrics = makeMetrics()
         eachSwitcher {
+            $0.setScopeLabel(panelScope.displayName)
             $0.configure(rows: rows, labels: displayLabels, selectedIndex: index, metrics: currentMetrics, effective: effective, highlightPrefix: letterBuffer)
         }
         relistWindowShelf()
@@ -3672,6 +3750,8 @@ final class SwitcherController: SwitcherViewDelegate {
         phase = .visible
         cache.setPanelVisible(true)
         dockBadgeObserver.start(enabled: readsDock)
+        // Super Tab: a Dock default scope also needs its launch tiles.
+        if panelScope == .dock { rebuildRowsForPanelScope(showScopeBar: false) }
         // Inline browser-tab mode: start scanning the visible browser windows'
         // tabs now so the rows expand as soon as Apple Events answers. Self-
         // guards on the pref; a no-op on the cold (placeholder) branch since
