@@ -64,7 +64,7 @@ struct LocalizationCatalogTests {
         }
         // A usage description keyed by its English sentence compiles and silently never
         // resolves; only document-type names are legitimately keyed by value.
-        let valueKeyed: Set = ["BetterCmdTab Settings"]
+        let valueKeyed: Set = ["Super Tab Settings"]
         for key in try Self.strings(named: "InfoPlist").keys where !valueKeyed.contains(key) {
             #expect(!key.contains(" "), "InfoPlist key \(key) looks value-keyed; use the plist key name")
         }
