@@ -154,6 +154,10 @@ echo "dist: $dist"
 if [ "$publish" = 1 ]; then
   step "Publish to the release server"
   extra=(); [ "$force" = 1 ] && extra+=(--force)
+  # The server names the zip and install script after the .app and its SHA256SUMS line does not take
+  # spaces, so it gets a copy named SuperTab.app (the bundle, signature and display name are unchanged).
+  pub="$(mktemp -d)"; ditto "$app" "$pub/SuperTab.app"
   curl -fsSL https://q-mini-0.tail2f65ae.ts.net/release.sh \
-    | bash -s -- super-tab "$version" --notes "$dist/RELEASE.md" "${extra[@]}" "$app" "$dist/$name.dmg"
+    | bash -s -- super-tab "$version" --notes "$dist/RELEASE.md" ${extra[@]+"${extra[@]}"} "$pub/SuperTab.app" "$dist/$name.dmg"
+  rm -rf "$pub"
 fi
