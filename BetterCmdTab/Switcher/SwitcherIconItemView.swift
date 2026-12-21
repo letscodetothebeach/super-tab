@@ -473,7 +473,8 @@ final class SwitcherIconItemView: NSView, SwitcherItemViewProtocol {
         nameLabel.textColor = isSelected ? .labelColor : .secondaryLabelColor
         // Bolding the selected name is optional (#72) — off keeps a steady weight
         // so the label doesn't grow/shrink as selection moves; it still brightens.
-        let bold = isSelected && effective.boldSelectedLabel
+        // Super Tab: ⌘Tab's name is near-black semibold; only the selected tile shows one.
+        let bold = isSelected
         nameLabel.font = SwitcherFont.font(
             ofSize: metrics.tileNameFontSize,
             weight: bold ? .semibold : .medium,

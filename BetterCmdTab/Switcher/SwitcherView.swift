@@ -1981,7 +1981,10 @@ private final class SwitcherSearchBarView: NSView {
     private func updateAppearance() {
         let dark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         let base = dark ? NSColor.white : NSColor.black
-        chip.layer?.backgroundColor = base.withAlphaComponent(dark ? 0.10 : 0.06).cgColor
+        // The "Like ⌘Tab" glass keeps the backdrop legible, so the strip carries its own
+        // light plate to stay readable over busy text behind the panel.
+        let plate = dark ? NSColor(white: 0.18, alpha: 0.55) : NSColor(white: 1, alpha: 0.55)
+        chip.layer?.backgroundColor = (SuperTabPrefs.glassStyle == .apple ? plate : base.withAlphaComponent(dark ? 0.10 : 0.06)).cgColor
         scopeHint.layer?.backgroundColor = base.withAlphaComponent(dark ? 0.08 : 0.05).cgColor
         scopeHint.layer?.borderColor = base.withAlphaComponent(dark ? 0.22 : 0.16).cgColor
     }
