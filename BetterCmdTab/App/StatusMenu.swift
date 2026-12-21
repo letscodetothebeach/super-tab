@@ -1,5 +1,4 @@
 import AppKit
-import BetterUpdater
 
 /// The menu bar extra's menu, rebuilt from live state on every open.
 @MainActor
@@ -17,6 +16,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             addItem(to: menu, String(localized: "Open Accessibility Settings"), #selector(openAccessibilitySettings))
             menu.addItem(.separator())
         }
+        addItem(to: menu, String(localized: "Check for Updates…"), #selector(checkForUpdates))
         addItem(to: menu, String(localized: "Settings…"), #selector(openSettings), keyEquivalent: ",")
         addItem(to: menu, String(localized: "Quit Super Tab"), #selector(quit), keyEquivalent: "q")
     }
@@ -29,16 +29,9 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         AccessibilityCheck.openSystemSettings()
     }
 
-    /// Opens About, whose update pill shows the check's progress and result.
+    /// Sparkle's window shows the check's progress and result.
     @objc private func checkForUpdates() {
-        SettingsWindowPresenter.shared.show(selecting: SettingsTabID.about)
-        let updater = GitHubUpdater.shared
-        switch updater.state {
-        case .idle, .upToDate, .error:
-            Task { await updater.checkForUpdates(force: true) }
-        case .checking, .available, .downloading, .installing, .readyToInstall:
-            break
-        }
+        SuperTabUpdater.shared.checkForUpdates()
     }
 
     @objc private func openSettings() {

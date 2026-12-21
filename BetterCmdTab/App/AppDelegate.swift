@@ -1,6 +1,5 @@
 import AppKit
 import BetterShortcuts
-import BetterUpdater
 import Combine
 import os
 
@@ -73,26 +72,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .sink { [weak self] _ in self?.updateStatusItem() }
             .store(in: &cancellables)
 
-        // Configure the updater before any BetterUpdater type is touched.
-        // Must run before the Settings auto-show below —
-        // GeneralSettingsViewController.viewWillAppear touches
-        // GitHubUpdater.shared, whose init traps if bootstrap has not run (#89).
-        // The pinned Ed25519 public key is the trust anchor for the signed
-        // repo-identity manifest (see BetterUpdater README).
-        // Super Tab: builds ship through the internal release server, not GitHub
-        // releases, so the in-app updater stays on Manual until it has its own
-        // signed feed. A user can still turn it on in About.
-        UserDefaults.standard.register(defaults: ["GitHubUpdater.checkInterval": "manual"])
-        BetterUpdater.bootstrap(configuration: .init(
-            owner: "letscodetothebeach",
-            repo: "super-tab",
-            displayName: AppInfo.displayName,
-            bundleIdentifier: "com.letscodetothebeach.supertab",
-            pinnedPublicKeyBase64: "EdGQwfRFT04hggloIRmN2twIC/UIlM6yoAAzZ97jgcI=",
-            userAgentProduct: "SuperTab-Updater",
-            manifestRequired: true
-        ))
-
         // With the menu bar icon hidden there's no in-menu way to reach
         // Settings, so a manual launch (Spotlight/Finder) surfaces it. Skip
         // the automatic login launch, which would otherwise pop Settings on
@@ -125,17 +104,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if ProcessInfo.processInfo.arguments.contains("--demo") { bootController() }
         #endif
 
-        Task { @MainActor in
-            // Touch the singleton so it boots its scheduled auto-check task,
-            // then perform an opportunistic non-forced check at launch — but
-            // only when automatic checks are enabled. The Manual cadence must
-            // mean zero update network traffic until the user checks from the
-            // About pane.
-            let updater = GitHubUpdater.shared
-            if updater.automaticChecksEnabled {
-                await updater.checkForUpdates(force: false)
-            }
-        }
+        // Super Tab: Sparkle checks the update feed once a day (SuperTabUpdates.swift).
+        // The Debug build and the tests never start it.
+        SuperTabUpdater.shared.start()
     }
 
     private func bootController() {

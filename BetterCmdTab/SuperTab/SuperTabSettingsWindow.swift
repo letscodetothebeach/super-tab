@@ -1,7 +1,7 @@
 import AppKit
 import BetterShortcuts
 
-/// Super Tab settings: one page, six sections, no tabs (SET-001,
+/// Super Tab settings: one page, seven sections, no tabs (SET-001,
 /// ops repo docs/product/modules/settings/spec.md).
 @MainActor
 final class SuperTabSettingsWindowController: NSWindowController, NSWindowDelegate {
@@ -13,6 +13,7 @@ final class SuperTabSettingsWindowController: NSWindowController, NSWindowDelega
     private let loginSwitch = NSSwitch()
     private let accessStatus = NSTextField(labelWithString: "")
     private let accessButton = NSButton(title: "", target: nil, action: nil)
+    private let updatesSwitch = NSSwitch()
     var onClose: (() -> Void)?
 
     private init() {
@@ -78,6 +79,15 @@ final class SuperTabSettingsWindowController: NSWindowController, NSWindowDelega
         accessButton.controlSize = .small
         accessButton.bezelStyle = .rounded
 
+        updatesSwitch.target = self
+        updatesSwitch.action = #selector(updatesChanged)
+        updatesSwitch.setAccessibilityIdentifier("automaticUpdates")
+        let updatesText = NSTextField(labelWithString: String(localized: "Check for updates automatically"))
+        let checkNow = NSButton(title: String(localized: "Check Now"), target: self, action: #selector(checkForUpdates))
+        checkNow.controlSize = .small
+        checkNow.bezelStyle = .rounded
+        checkNow.setAccessibilityIdentifier("checkForUpdates")
+
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
         let about = NSTextField(wrappingLabelWithString: String(
             localized: "Super Tab \(version). Free software under the GPL-3 licence, based on BetterCmdTab by rokartur."))
@@ -98,6 +108,7 @@ final class SuperTabSettingsWindowController: NSWindowController, NSWindowDelega
             (String(localized: "Open on"), scopePopup),
             (String(localized: "Open at login"), loginSwitch),
             (String(localized: "Accessibility"), row(accessStatus, accessButton)),
+            (String(localized: "Updates"), column(row(updatesSwitch, updatesText), checkNow)),
             (String(localized: "About"), column(about, source)),
         ]
         let form = NSStackView(views: rows.map { title, control in
@@ -107,7 +118,7 @@ final class SuperTabSettingsWindowController: NSWindowController, NSWindowDelega
             let r = NSStackView(views: [l, control])
             r.orientation = .horizontal
             r.spacing = 14
-            r.alignment = control === rows.last?.1 ? .top : .centerY
+            r.alignment = (control as? NSStackView)?.orientation == .vertical ? .top : .centerY
             return r
         })
         form.orientation = .vertical
@@ -160,6 +171,9 @@ final class SuperTabSettingsWindowController: NSWindowController, NSWindowDelega
         accessStatus.stringValue = trusted ? String(localized: "Granted") : String(localized: "Not granted")
         accessStatus.textColor = trusted ? .secondaryLabelColor : .systemRed
         accessButton.isHidden = trusted
+        let updater = SuperTabUpdater.shared
+        updatesSwitch.isEnabled = updater.canUpdate
+        updatesSwitch.state = updater.automaticallyChecks ? .on : .off
     }
 
     private func updateSpeedLabel() {
@@ -187,6 +201,14 @@ final class SuperTabSettingsWindowController: NSWindowController, NSWindowDelega
 
     @objc private func loginChanged() {
         LaunchAtLogin.shared.setEnabled(loginSwitch.state == .on)
+    }
+
+    @objc private func updatesChanged() {
+        SuperTabUpdater.shared.automaticallyChecks = updatesSwitch.state == .on
+    }
+
+    @objc private func checkForUpdates() {
+        SuperTabUpdater.shared.checkForUpdates()
     }
 
     @objc private func openAccessibility() {
