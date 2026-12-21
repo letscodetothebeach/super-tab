@@ -1,5 +1,5 @@
 {
-  "originHash" : "1e7ea82aa96283e536a735944797722e409c3f942bc5f33a843dc5dcff726efb",
+  "originHash" : "f604e8f44c29d478f6fec1f8454c6a3db7b84bf9cd2860428837a898ffb712fd",
   "pins" : [
     {
       "identity" : "betterpermissions",
@@ -29,21 +29,12 @@
       }
     },
     {
-      "identity" : "betterupdater",
+      "identity" : "sparkle",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/rokartur/BetterUpdater.git",
+      "location" : "https://github.com/sparkle-project/Sparkle",
       "state" : {
-        "revision" : "f3a73ecfdc44641f2c8c638e2d95eb2907302f49",
-        "version" : "0.2.8"
-      }
-    },
-    {
-      "identity" : "swift-argument-parser",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/apple/swift-argument-parser.git",
-      "state" : {
-        "revision" : "6a52f3251125d74daf04fcbd5e6f08a75d074382",
-        "version" : "1.8.2"
+        "revision" : "ab7d71291238df6e0492143b120c9b696a35f603",
+        "version" : "2.10.1"
       }
     }
   ],

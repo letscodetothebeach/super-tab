@@ -1,6 +1,5 @@
 import AppKit
 import BetterSettings
-import BetterUpdater
 import Combine
 import QuartzCore
 
@@ -16,7 +15,6 @@ final class AboutSettingsViewController: SettingsTabViewController {
         static let pillTransitionDuration: TimeInterval = 0.22
     }
 
-    private let updater = GitHubUpdater.shared
     private var cancellables = Set<AnyCancellable>()
 
     private var copiedVersion = false
@@ -42,7 +40,6 @@ final class AboutSettingsViewController: SettingsTabViewController {
         buildResources()
         buildFooter()
 
-        bindUpdater()
         refreshVersionLine()
         refreshUpdatePill(force: true)
     }
@@ -257,112 +254,19 @@ final class AboutSettingsViewController: SettingsTabViewController {
 
     // MARK: - Update pill
 
-    private func bindUpdater() {
-        updater.$state
-            .receive(on: RunLoop.main)
-            .sink { [weak self] state in
-                self?.handleUpdaterStateChange(state)
-            }
-            .store(in: &cancellables)
-    }
-
-    private func handleUpdaterStateChange(_ state: UpdateState) {
-        if case .upToDate = state {
-            scheduleUpToDateReset()
-        } else {
-            upToDateResetTask?.cancel()
-            upToDateResetTask = nil
-        }
-        refreshUpdatePill()
-    }
-
-    private func scheduleUpToDateReset() {
-        upToDateResetTask?.cancel()
-        upToDateResetTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(3))
-            guard let self, !Task.isCancelled else { return }
-            self.updater.resetToIdle()
-        }
-    }
-
+    /// Super Tab: updates are Sparkle's (SuperTabUpdates.swift); the pill only
+    /// asks it to check, and Sparkle's own window shows the answer.
     private func refreshUpdatePill(force: Bool = false) {
-        let state = updater.state
-        let renderID = makeUpdatePillRenderID(for: state)
-
-        if !force, renderID == lastRenderedUpdatePillID {
-            return
+        guard force || lastRenderedUpdatePillID == nil else { return }
+        lastRenderedUpdatePillID = "check"
+        let newView = makeActionPill(
+            text: String(localized: "Check for Updates"),
+            iconName: "arrow.triangle.2.circlepath",
+            iconColor: .secondaryLabelColor,
+            prominent: nil
+        ) {
+            SuperTabUpdater.shared.checkForUpdates()
         }
-        lastRenderedUpdatePillID = renderID
-
-        let newView: NSView
-
-        switch state {
-        case .idle:
-            newView = makeActionPill(
-                text: String(localized: "Check for Updates"),
-                iconName: "arrow.triangle.2.circlepath",
-                iconColor: .secondaryLabelColor,
-                prominent: nil
-            ) { [weak self] in
-                guard let self else { return }
-                Task { await self.updater.checkForUpdates(force: true) }
-            }
-
-        case .checking:
-            newView = makeLoadingPill(text: String(localized: "Checking…"))
-
-        case .upToDate:
-            newView = makeStatusPill(
-                iconName: "checkmark.circle.fill",
-                iconColor: .systemGreen,
-                text: String(localized: "You're up to date!")
-            )
-
-        case .available(let version, _):
-            newView = makeActionPill(
-                text: String(format: String(localized: "v%@ — View Update"), version),
-                iconName: "arrow.down.circle.fill",
-                iconColor: .controlAccentColor,
-                prominent: .controlAccentColor
-            ) {
-                UpdateWindowPresenter.shared.show()
-            }
-
-        case .downloading(let progress):
-            newView = makeProgressPill(
-                progress: progress,
-                text: String(format: String(localized: "Downloading %d%%"), Int(progress * 100)),
-                color: .controlAccentColor
-            )
-
-        case .installing(let progress, let step):
-            let text = step.isEmpty
-                ? String(format: String(localized: "Installing %d%%"), Int(progress * 100))
-                : step
-            newView = makeProgressPill(progress: progress, text: text, color: .systemOrange)
-
-        case .readyToInstall:
-            newView = makeActionPill(
-                text: String(localized: "Restart to Update"),
-                iconName: "arrow.clockwise.circle.fill",
-                iconColor: .systemGreen,
-                prominent: .systemGreen
-            ) {
-                UpdateWindowPresenter.shared.show()
-            }
-
-        case .error(let message):
-            newView = makeActionPill(
-                text: message,
-                iconName: "exclamationmark.triangle.fill",
-                iconColor: .systemRed,
-                prominent: nil
-            ) { [weak self] in
-                guard let self else { return }
-                Task { await self.updater.checkForUpdates(force: true) }
-            }
-        }
-
         transitionUpdatePill(to: newView, animated: !force)
     }
 
@@ -412,19 +316,6 @@ final class AboutSettingsViewController: SettingsTabViewController {
             pill.bottomAnchor.constraint(equalTo: updatePillSlot.bottomAnchor),
             pill.centerXAnchor.constraint(equalTo: updatePillSlot.centerXAnchor),
         ])
-    }
-
-    private func makeUpdatePillRenderID(for state: UpdateState) -> String {
-        switch state {
-        case .idle: return "idle"
-        case .checking: return "checking"
-        case .upToDate: return "upToDate"
-        case .available(let v, _): return "available-\(v)"
-        case .downloading(let p): return "downloading-\(Int(p * 100))"
-        case .readyToInstall: return "readyToInstall"
-        case .installing(let p, let s): return "installing-\(Int(p * 100))-\(s)"
-        case .error(let m): return "error-\(m)"
-        }
     }
 
     private func makeActionPill(

@@ -11,6 +11,29 @@
 	-->
 	<key>GitCommit</key>
 	<string>$(GIT_COMMIT)</string>
+	<!--
+	  Updates (Sparkle 2, BetterCmdTab/SuperTab/SuperTabUpdates.swift). SUFeedURL is
+	  the one place the feed address is written: the appcast.xml asset of the
+	  latest GitHub release. SUPublicEDKey is the public half of the update key
+	  that signs the feed and every zip. Only the released bundle id starts
+	  Sparkle; the Debug build never checks on its own.
+	-->
+	<key>SUFeedURL</key>
+	<string>https://github.com/letscodetothebeach/super-tab/releases/latest/download/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>GSB8J9es9X3QRr9OCa9BEwJtG26bDTz07N/aFFWQAJQ=</string>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUScheduledCheckInterval</key>
+	<integer>86400</integer>
+	<key>SUEnableSystemProfiling</key>
+	<false/>
+	<key>SURequireSignedFeed</key>
+	<true/>
+	<key>SUVerifyUpdateBeforeExtraction</key>
+	<true/>
+	<key>SUAutomaticallyUpdate</key>
+	<false/>
 	<key>UTExportedTypeDeclarations</key>
 	<array>
 		<dict>

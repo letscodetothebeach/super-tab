@@ -1,6 +1,5 @@
 import AppKit
 import BetterSettings
-import BetterUpdater
 import Combine
 import UniformTypeIdentifiers
 
@@ -11,8 +10,6 @@ final class GeneralSettingsViewController: SettingsTabViewController {
     private let hideMenuBarSwitch = PreferenceSwitch(bind: \.hideMenuBarIcon)
     private let hapticSwitch = PreferenceSwitch(bind: \.hapticOnCommit)
     private let soundPopup = NSPopUpButton(frame: .zero, pullsDown: false)
-    private let betaSwitch = NSSwitch()
-    private let intervalPopUp = NSPopUpButton(frame: .zero, pullsDown: false)
     private let exportButton = NSButton(title: String(localized: "Export…"), target: nil, action: nil)
     private let importButton = NSButton(title: String(localized: "Import…"), target: nil, action: nil)
     private let configFileButton = NSButton(title: "", target: nil, action: nil)
@@ -27,12 +24,6 @@ final class GeneralSettingsViewController: SettingsTabViewController {
         case custom
         case chooseCustom
     }
-
-    /// Cadences offered in the update popup. The package's `selectableCadences`
-    /// excludes `.manual`; it's appended here so update checks (and their
-    /// network traffic) can be turned off entirely — a manual check stays
-    /// available from the About pane.
-    private let updateCadences: [UpdateCheckInterval] = UpdateCheckInterval.selectableCadences + [.manual]
 
     override func setupContent() {
         // Startup section
@@ -79,27 +70,6 @@ final class GeneralSettingsViewController: SettingsTabViewController {
         soundPopup.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
         soundPopup.widthAnchor.constraint(lessThanOrEqualToConstant: 180).isActive = true
         rebuildSoundMenu()
-
-        // Updates section
-        let updates = addSection(title: String(localized: "Updates"), anchor: SettingsAnchor.updates)
-
-        configurePopup(intervalPopUp, titles: updateCadences.map(\.title), action: #selector(changeInterval(_:)))
-        addRow(
-            to: updates,
-            title: String(localized: "Check for updates"),
-            subtitle: String(localized: "How often to check automatically. The beta channel always checks hourly."),
-            accessory: intervalPopUp,
-            searchItemID: SearchID.updateInterval
-        )
-
-        configureSwitch(betaSwitch, action: #selector(toggleBeta(_:)))
-        addRow(
-            to: updates,
-            title: String(localized: "Include beta releases"),
-            subtitle: String(localized: "Get pre-release builds early. They may be unstable."),
-            accessory: betaSwitch,
-            searchItemID: SearchID.beta
-        )
 
         // Backup section — export every setting to a file and restore it later
         // or on another Mac. The switcher trigger hotkeys are excluded.
@@ -172,19 +142,9 @@ final class GeneralSettingsViewController: SettingsTabViewController {
         hapticSwitch.sync()
         rebuildSoundMenu()
 
-        let updater = GitHubUpdater.shared
-        betaSwitch.state = updater.includePreReleases ? .on : .off
-
-        intervalPopUp.selectItem(at: updateCadences.firstIndex(of: updater.checkInterval) ?? 0)
-
         LaunchAtLogin.shared.$isEnabled
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in self?.applyLaunchState($0) }
-            .store(in: &cancellables)
-
-        updater.$includePreReleases
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] in self?.betaSwitch.state = $0 ? .on : .off }
             .store(in: &cancellables)
 
         // Keep the Preferences-backed switches in sync when the values change
@@ -228,16 +188,6 @@ final class GeneralSettingsViewController: SettingsTabViewController {
 
     @objc private func toggleLaunchAtLogin(_ sender: NSSwitch) {
         LaunchAtLogin.shared.setEnabled(sender.state == .on)
-    }
-
-    @objc private func toggleBeta(_ sender: NSSwitch) {
-        GitHubUpdater.shared.includePreReleases = (sender.state == .on)
-    }
-
-    @objc private func changeInterval(_ sender: NSPopUpButton) {
-        let idx = sender.indexOfSelectedItem
-        guard updateCadences.indices.contains(idx) else { return }
-        GitHubUpdater.shared.setCheckInterval(updateCadences[idx])
     }
 
     @objc private func changeSound(_ sender: NSPopUpButton) {

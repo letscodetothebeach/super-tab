@@ -10,7 +10,7 @@
 		AA0000000000000000000003 /* BetterShortcuts in Frameworks */ = {isa = PBXBuildFile; productRef = AA0000000000000000000002 /* BetterShortcuts */; };
 		BP0000000000000000000003 /* BetterPermissions in Frameworks */ = {isa = PBXBuildFile; productRef = BP0000000000000000000002 /* BetterPermissions */; };
 		BS0000000000000000000003 /* BetterSettings in Frameworks */ = {isa = PBXBuildFile; productRef = BS0000000000000000000002 /* BetterSettings */; };
-		BU0000000000000000000003 /* BetterUpdater in Frameworks */ = {isa = PBXBuildFile; productRef = BU0000000000000000000002 /* BetterUpdater */; };
+		SK0000000000000000000003 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = SK0000000000000000000002 /* Sparkle */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -60,7 +60,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				AA0000000000000000000003 /* BetterShortcuts in Frameworks */,
-				BU0000000000000000000003 /* BetterUpdater in Frameworks */,
+				SK0000000000000000000003 /* Sparkle in Frameworks */,
 				BS0000000000000000000003 /* BetterSettings in Frameworks */,
 				BP0000000000000000000003 /* BetterPermissions in Frameworks */,
 			);
@@ -115,7 +115,7 @@
 			name = BetterCmdTab;
 			packageProductDependencies = (
 				AA0000000000000000000002 /* BetterShortcuts */,
-				BU0000000000000000000002 /* BetterUpdater */,
+				SK0000000000000000000002 /* Sparkle */,
 				BS0000000000000000000002 /* BetterSettings */,
 				BP0000000000000000000002 /* BetterPermissions */,
 			);
@@ -184,7 +184,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				AA0000000000000000000001 /* XCRemoteSwiftPackageReference "BetterShortcuts" */,
-				BU0000000000000000000001 /* XCRemoteSwiftPackageReference "BetterUpdater" */,
+				SK0000000000000000000001 /* XCRemoteSwiftPackageReference "Sparkle" */,
 				BS0000000000000000000001 /* XCRemoteSwiftPackageReference "BetterSettings" */,
 				BP0000000000000000000001 /* XCRemoteSwiftPackageReference "BetterPermissions" */,
 			);
@@ -582,12 +582,12 @@
 				minimumVersion = 0.5.4;
 			};
 		};
-		BU0000000000000000000001 /* XCRemoteSwiftPackageReference "BetterUpdater" */ = {
+		SK0000000000000000000001 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
 			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/rokartur/BetterUpdater.git";
+			repositoryURL = "https://github.com/sparkle-project/Sparkle";
 			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 0.1.0;
+				kind = exactVersion;
+				version = 2.10.1;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
@@ -608,10 +608,10 @@
 			package = BS0000000000000000000001 /* XCRemoteSwiftPackageReference "BetterSettings" */;
 			productName = BetterSettings;
 		};
-		BU0000000000000000000002 /* BetterUpdater */ = {
+		SK0000000000000000000002 /* Sparkle */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = BU0000000000000000000001 /* XCRemoteSwiftPackageReference "BetterUpdater" */;
-			productName = BetterUpdater;
+			package = SK0000000000000000000001 /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
