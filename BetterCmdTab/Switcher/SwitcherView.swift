@@ -802,7 +802,9 @@ final class SwitcherView: NSView {
         // to shrink it to a single tile. Floor it while search is open (the floor
         // depends only on `searchActive`, never on the query, so typing resizes
         // the panel no more often than it already did).
-        if barVisible { size.width = max(size.width, metrics.searchMinPanelWidth) }
+        if barVisible {
+            size.width = max(size.width, metrics.searchMinPanelWidth, searchBar.requiredWidth + metrics.outerPadding * 2)
+        }
         return size
     }
 
@@ -1571,6 +1573,12 @@ private final class SwitcherSearchBarView: NSView {
     /// badge repaint) don't dirty the text field or the chip's width. The guard
     /// compares the query and not what's rendered, or a query that happens to
     /// equal the placeholder would be drawn in placeholder gray.
+    /// Width the chip needs for the magnifier, the query and the scope strip.
+    var requiredWidth: CGFloat {
+        let r = scopeField.attributedStringValue.boundingRect(with: NSSize(width: 10_000, height: 100), options: [.usesLineFragmentOrigin])
+        return chipPadding * 2 + iconSize + chipSpacing * 3 + ceil(field.intrinsicContentSize.width) + ceil(r.width) + 10
+    }
+
     func update(scopes: [String], current: Int) {
         guard lastScopes != scopes || lastScopeIndex != current else { return }
         lastScopes = scopes
@@ -1596,7 +1604,8 @@ private final class SwitcherSearchBarView: NSView {
         guard lastQuery != .some(query) else { return }
         lastQuery = .some(query)
         let q = query ?? ""
-        field.stringValue = q.isEmpty ? placeholder : q
+        // Not searching: the magnifier alone says typing searches; no placeholder to clip.
+        field.stringValue = query == nil ? "" : (q.isEmpty ? placeholder : q)
         field.textColor = q.isEmpty ? .tertiaryLabelColor : .labelColor
         needsLayout = true
     }

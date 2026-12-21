@@ -108,6 +108,11 @@ enum IconCache {
            let steam = NSRunningApplication.runningApplications(withBundleIdentifier: "com.valvesoftware.steam").first {
             return steam.icon ?? app.icon
         }
+        // Super Tab: a PWA or an app with a private engine runs under another app's
+        // bundle (firefoxpwa runtime, an embedded Firefox): show its own app's icon (LOO-005).
+        if let url = SuperTabAppIdentity.ownAppURL(of: app) {
+            return NSWorkspace.shared.icon(forFile: url.path)
+        }
         return DockTileIcon.image(bundleIdentifier: bundleID, bundleURL: app.bundleURL) ?? app.icon
     }
 

@@ -6,6 +6,9 @@ import AppKit
 /// What the open switcher lists. ↑ narrows, ↓ widens:
 /// This Space → All Apps → Dock.
 enum PanelScope: String, CaseIterable, Sendable {
+    /// Apps with at least one open window (not minimized, not hidden) on the
+    /// current Space. An app whose windows are all closed is left out (SCO-004).
+    case openWindows
     /// Apps with a window on the Space you are looking at (every display's current Space).
     case currentSpace
     /// Every running app, on every Space. Same as the classic ⌘Tab list.
@@ -16,6 +19,7 @@ enum PanelScope: String, CaseIterable, Sendable {
 
     var displayName: String {
         switch self {
+        case .openWindows: return String(localized: "Open Windows")
         case .currentSpace: return String(localized: "This Space")
         case .allApps: return String(localized: "All Apps")
         case .dock: return String(localized: "Dock")
@@ -24,10 +28,10 @@ enum PanelScope: String, CaseIterable, Sendable {
 
     /// The Space filter this scope asks of the catalog.
     var spaceScope: SpaceScope {
-        self == .currentSpace ? .visibleSpaces : .allSpaces
+        self == .currentSpace || self == .openWindows ? .visibleSpaces : .allSpaces
     }
 
-    /// The next scope in the cycle; wraps at both ends (Space → All → Dock → Space).
+    /// The next scope in the cycle; wraps at both ends (Open Windows → Space → All → Dock → Open Windows).
     func stepped(by delta: Int) -> PanelScope {
         let all = Self.allCases
         let i = all.firstIndex(of: self) ?? 0
@@ -182,5 +186,20 @@ enum SuperTabSearch {
 
     static func rankedMatches(query: String, appNames: [String]) -> [Int] {
         rankedMatches(preparedQuery: FuzzyMatch.prepareQuery(FuzzyMatch.fold(query)), foldedAppNames: appNames.map(FuzzyMatch.fold))
+    }
+}
+
+/// Super Tab key rules for the open switcher.
+enum SuperTabKeys {
+    /// Any key other than the trigger (⌥, ⇧, Tab) parks the panel: releasing ⌥
+    /// no longer switches; Return, a click or Esc ends it.
+    static func parksOnRelease(_ event: HotkeyTap.Event) -> Bool {
+        switch event {
+        case .nextRow, .prevRow, .spatialLeft, .spatialRight,
+             .searchInput, .searchInputKey, .searchBackspace, .letterInput, .letterInputKey, .toggleSearch:
+            return true
+        default:
+            return false
+        }
     }
 }

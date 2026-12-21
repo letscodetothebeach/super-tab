@@ -4,12 +4,13 @@ import Testing
 
 @Suite("Super Tab")
 struct SuperTabTests {
-    @Test("↓ and ↑ cycle the three scopes and wrap (CASE-SC-01, CASE-SC-03)")
+    @Test("↓ and ↑ cycle the four scopes and wrap (CASE-SC-01, CASE-SC-03)")
     func scopeStepping() {
+        #expect(PanelScope.allCases == [.openWindows, .currentSpace, .allApps, .dock])
         #expect(PanelScope.allApps.stepped(by: 1) == .dock)
-        #expect(PanelScope.allApps.stepped(by: -1) == .currentSpace)
-        #expect(PanelScope.dock.stepped(by: 1) == .currentSpace)
-        #expect(PanelScope.currentSpace.stepped(by: -1) == .dock)
+        #expect(PanelScope.dock.stepped(by: 1) == .openWindows)
+        #expect(PanelScope.openWindows.stepped(by: -1) == .dock)
+        #expect(PanelScope.openWindows.spaceScope == .visibleSpaces)
     }
 
     @Test("Each scope asks the catalog for the right Space filter")

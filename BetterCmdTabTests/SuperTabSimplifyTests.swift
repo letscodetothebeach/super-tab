@@ -7,6 +7,40 @@ import BetterShortcuts
 @MainActor
 @Suite("Super Tab simplify", .serialized)
 struct SuperTabSimplifyTests {
+    // MARK: Keys and identity (0.2.1)
+
+    @Test("Any key but the trigger parks the panel; Tab and ⇧Tab do not (CASE-SW-11)")
+    func parking() {
+        #expect(SuperTabKeys.parksOnRelease(.searchInput("f")))
+        #expect(SuperTabKeys.parksOnRelease(.searchBackspace))
+        #expect(SuperTabKeys.parksOnRelease(.nextRow))
+        #expect(SuperTabKeys.parksOnRelease(.spatialLeft))
+        #expect(!SuperTabKeys.parksOnRelease(.nextApp))
+        #expect(!SuperTabKeys.parksOnRelease(.prevApp))
+        #expect(!SuperTabKeys.parksOnRelease(.releaseCmd))
+    }
+
+    @Test("A PWA running from the firefoxpwa runtime resolves to its own app (CASE-LO-06)")
+    func pwaIdentity() {
+        let runtime = URL(fileURLWithPath: "/Users/x/Library/Application Support/firefoxpwa/runtime/Firefox.app")
+        let chatgpt = URL(fileURLWithPath: "/Users/x/Applications/ChatGPT.app")
+        let installed = ["ChatGPT": chatgpt, "Firefox": URL(fileURLWithPath: "/Applications/Firefox.app")]
+        #expect(SuperTabAppIdentity.ownAppURL(processName: "ChatGPT", bundleURL: runtime, installed: installed) == chatgpt)
+        // A normal app keeps its own bundle.
+        #expect(SuperTabAppIdentity.ownAppURL(processName: "Firefox", bundleURL: URL(fileURLWithPath: "/Applications/Firefox.app"), installed: installed) == nil)
+        // No installed app by that name: keep the bundle.
+        #expect(SuperTabAppIdentity.ownAppURL(processName: "Kaku GUI", bundleURL: URL(fileURLWithPath: "/Applications/Kaku.app"), installed: installed) == nil)
+    }
+
+    @Test("A windowless launcher next to the same-named app with a window is dropped (CASE-SW-12)")
+    func twins() {
+        struct R { let name: String; let window: Bool; let running: Bool }
+        let rows = [R(name: "ChatGPT", window: true, running: true), R(name: "ChatGPT", window: false, running: true),
+                    R(name: "Finder", window: false, running: true), R(name: "Calculator", window: false, running: false)]
+        let kept = SuperTabAppIdentity.droppingWindowlessTwins(rows, name: \.name, hasWindow: \.window, isRunning: \.running)
+        #expect(kept.map(\.name) == ["ChatGPT", "Finder", "Calculator"])
+    }
+
     // MARK: Search (SEA)
 
     @Test("Search matches app names only, never window titles (CASE-SE-05)")
@@ -54,7 +88,7 @@ struct SuperTabSimplifyTests {
         SuperTabPrefs.openScopeMode = .fixed(.allApps)
         #expect(SuperTabPrefs.openingScope == .allApps)
         #expect(OpenScopeMode(rawValue: OpenScopeMode.fixed(.currentSpace).rawValue) == .fixed(.currentSpace))
-        #expect(OpenScopeMode.allCases.count == 4)
+        #expect(OpenScopeMode.allCases.count == PanelScope.allCases.count + 1)
     }
 
     @Test("A fixed 0.1.x opening scope survives the upgrade; ↑/↓ always change scope (review findings 3, 6)")

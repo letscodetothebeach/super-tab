@@ -370,6 +370,11 @@ final class SwitcherController: SwitcherViewDelegate {
     /// Sticky transitions happen mid-`.visible` with no phase edge (mouse detach,
     /// stay-open park, drill enter/exit), and they flip whether releasing ⌘ would
     /// still commit — so the `didSet` re-syncs `visibleReleaseBackstop` (issue #16).
+    /// Super Tab: a key other than ⌥, ⇧ and Tab was pressed this session (typing,
+    /// arrows, ⌫), so releasing ⌥ keeps the panel open until Return, a click or
+    /// Esc (SWI-006).
+    private var parkedByKey = false
+
     private var stickyOpen = false {
         didSet { if stickyOpen != oldValue { syncVisibleReleaseBackstop() } }
     }
@@ -2281,6 +2286,7 @@ final class SwitcherController: SwitcherViewDelegate {
         // Apply this profile's in-panel action keys (#5) for the reveal; the
         // change-guard skips the tap write when the map is unchanged.
         pushPanelKeyBindings()
+        parkedByKey = false
         // Super Tab: refresh the installed-app list when stale, and re-run an open search when it lands.
         InstalledAppsIndex.shared.ensureFresh()
         InstalledAppsIndex.shared.onRebuilt = { [weak self] in
@@ -2488,6 +2494,10 @@ final class SwitcherController: SwitcherViewDelegate {
         guard phase == .visible else { return }
         var next = filterQuitting(cache.rows(orderedBy: mru.order, filter: activeFilterConfig))
         if let scope = activeScope { next = scopeFiltered(next, scope: scope) }
+        if panelScope == .openWindows {
+            // Window rows only, before apps collapse: an app counts when one of its windows is open here.
+            next = next.filter { $0.window != nil && !$0.isMinimized && !$0.isHidden && !$0.isPlaceholder }
+        }
         var built = applyBrowserTabMRU(expandBrowserTabs(applyApplicationsOnly(applyPerAppWindowMRU(applyWindowMRUSort(next)))))
         if panelScope == .dock {
             let ids = CatalogFilter.dockBundleIDs()
@@ -2602,7 +2612,8 @@ final class SwitcherController: SwitcherViewDelegate {
     private func applyApplicationsOnly(_ rows: [SwitcherRow]) -> [SwitcherRow] {
         guard appCollapseScope else { return rows }
         if effective.applicationsOnly {
-            return CatalogFilter.collapseToApplications(rows, preferVisible: sinksMinimizedWindows)
+            let collapsed = CatalogFilter.collapseToApplications(rows, preferVisible: sinksMinimizedWindows)
+            return SuperTabAppIdentity.droppingWindowlessTwins(collapsed, name: \.appName, hasWindow: { $0.window != nil }, isRunning: { $0.pid != nil })
         }
         guard !effective.groupedBundleIDs.isEmpty else { return rows }
         return CatalogFilter.collapseToApplications(rows, onlyBundleIDs: effective.groupedBundleIDs, preferVisible: sinksMinimizedWindows)
@@ -2809,6 +2820,7 @@ final class SwitcherController: SwitcherViewDelegate {
 
     private func handle(_ event: HotkeyTap.Event) {
         noteSteeringActivity(for: event)
+        if SuperTabKeys.parksOnRelease(event) { parkedByKey = true }
         switch event {
         case .nextApp:
             // Secure-input Carbon parity with the tap's drill branch: while
@@ -2876,7 +2888,8 @@ final class SwitcherController: SwitcherViewDelegate {
         case .commit:
             commit()
         case .escape:
-            if searchActive { exitSearch() } else { cancel() }
+            // Super Tab: Esc always closes the switcher without switching (SWI-006).
+            cancel()
         case .dismiss:
             // Click outside the panel: always fully dismiss, even mid-search or
             // drilled into a tab strip, leaving the current window focused.
@@ -3923,7 +3936,7 @@ final class SwitcherController: SwitcherViewDelegate {
         cache.setPanelVisible(true)
         dockBadgeObserver.start(enabled: readsDock)
         // Super Tab: a Dock default scope also needs its launch tiles.
-        if panelScope == .dock { rebuildRowsForPanelScope(showScopeBar: false, keepSelection: true) }
+        if panelScope == .dock || panelScope == .openWindows { rebuildRowsForPanelScope(showScopeBar: false, keepSelection: true) }
         // Inline browser-tab mode: start scanning the visible browser windows'
         // tabs now so the rows expand as soon as Apple Events answers. Self-
         // guards on the pref; a no-op on the cold (placeholder) branch since
@@ -6734,13 +6747,11 @@ final class SwitcherController: SwitcherViewDelegate {
             // mode (the view hides them), so empty strings keep the arrays
             // aligned without affecting display.
             if Preferences.shared.searchIncludesLaunchableApps {
-                var runningBundleIDs = Set(baseRows.compactMap { $0.bundleIdentifier })
-                // Every running app, whatever the scope: only not-running apps are launch tiles.
-                runningBundleIDs.formUnion(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
-                // The excluded current app (#190) has no row but still runs.
-                if let excludedID = activeFilterConfig?.excludedBundleID {
-                    runningBundleIDs.insert(excludedID)
-                }
+                // Super Tab: a running app hides its installed copy by bundle path, not bundle ID:
+                // a PWA or an app's private engine can share an ID with a real app
+                // (Calendar Desk runs a Firefox with org.mozilla.firefox) (SEA-004).
+                let runningBundleIDs = Set(baseRows.filter(\.isLaunchable).compactMap(\.bundleIdentifier))
+                let runningPaths = SuperTabAppIdentity.runningBundlePaths()
                 // `matches` cuts off in scan order, so any pre-scoring limit
                 // drops candidates by alphabet rather than by relevance. Ranking
                 // therefore scores every match and trims to 8 afterwards. A
@@ -6750,6 +6761,7 @@ final class SwitcherController: SwitcherViewDelegate {
                 var launchable = InstalledAppsIndex.shared.matches(
                     query: searchQuery,
                     excludingRunning: runningBundleIDs,
+                    excludingPaths: runningPaths,
                     limit: rankBest ? Int.max : 8
                 )
                 if rankBest {
@@ -6988,7 +7000,8 @@ final class SwitcherController: SwitcherViewDelegate {
     private func resetSearch() {
         searchActive = false
         searchQuery = ""
-        stickyOpen = false
+        // A key-parked panel stays parked after the search is cleared with ⌫.
+        stickyOpen = parkedByKey && phase == .visible
         // Drop the transient tab-expanded set here too — teardown is the common
         // end of a search (commit → panel hides), and the rows hold AX window
         // refs that would otherwise linger until the next reveal.
@@ -7023,6 +7036,10 @@ final class SwitcherController: SwitcherViewDelegate {
             return
         }
         if stickyOpen { return }
+        if parkedByKey, phase == .visible {
+            stickyOpen = true
+            return
+        }
         if searchActive, Preferences.shared.searchDismissMode == .stayOpen {
             stickyOpen = true
             return

@@ -61,10 +61,13 @@ final class InstalledAppsIndex {
             let urlsByName = Self.urlsByName(scanned, home: NSHomeDirectory())
             DispatchQueue.main.async {
                 guard let self else { return }
+                let old = self.urlsByName
                 self.apps = scanned
                 self.urlsByName = urlsByName
                 self.building = false
                 self.lastBuilt = Date()
+                // Icons of PWAs depend on this list (SuperTabAppIdentity); drop icons resolved before it existed.
+                if self.urlsByName != old { IconCache.clear() }
                 self.onRebuilt?()
             }
         }
@@ -88,13 +91,13 @@ final class InstalledAppsIndex {
     /// Fuzzy-matched installed apps not already running, in scan order, capped
     /// at `limit`. Empty query returns nothing (launcher only augments an
     /// active search).
-    func matches(query: String, excludingRunning runningBundleIDs: Set<String>, limit: Int) -> [InstalledApp] {
+    func matches(query: String, excludingRunning runningBundleIDs: Set<String>, excludingPaths: Set<String> = [], limit: Int) -> [InstalledApp] {
         guard !query.isEmpty else { return [] }
         let foldedQuery = FuzzyMatch.fold(query)
         var result: [InstalledApp] = []
         // `scan()` already deduplicates by bundle ID, so this loop doesn't have to.
         for app in apps {
-            if runningBundleIDs.contains(app.bundleID) { continue }
+            if runningBundleIDs.contains(app.bundleID) || excludingPaths.contains(app.url.standardizedFileURL.path) { continue }
             if FuzzyMatch.matchesFolded(foldedQuery: foldedQuery, foldedAppName: app.foldedName, foldedWindowTitle: "") {
                 result.append(app)
                 if result.count >= limit { break }
