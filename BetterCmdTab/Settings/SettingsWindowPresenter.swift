@@ -41,7 +41,15 @@ final class SettingsWindowPresenter {
         // `.regular` so the app can activate as a normal foreground app; revert
         // to `.accessory` once the window closes so the Dock icon doesn't linger.
         NSApp.setActivationPolicy(.regular)
-        presenter.show(selecting: tabID)
+        // Super Tab: one settings page replaces the tabbed BetterCmdTab window (SET-001).
+        let controller = SuperTabSettingsWindowController.shared
+        controller.onClose = { NSApp.setActivationPolicy(.accessory) }
+        controller.present()
+        DispatchQueue.main.async {
+            NSApp.activate(ignoringOtherApps: true)
+            controller.window?.makeKeyAndOrderFront(nil)
+        }
+        return
 
         // Resolve the settings window by class, not `NSApp.keyWindow`: on a
         // reopen with an attached sheet (apps picker) or the color panel key,
