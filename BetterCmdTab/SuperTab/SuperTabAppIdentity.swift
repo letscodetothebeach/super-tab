@@ -11,18 +11,45 @@ enum SuperTabAppIdentity {
     /// app carries the process name.
     static func ownAppURL(of app: NSRunningApplication) -> URL? {
         guard let name = app.localizedName, let bundleURL = app.bundleURL else { return nil }
-        return ownAppURL(processName: name, bundleURL: bundleURL, installed: InstalledAppsIndex.shared.urlsByName)
+        return ownAppURL(processName: name, bundleURL: bundleURL, bundleID: app.bundleIdentifier,
+                         candidates: InstalledAppsIndex.shared.appsByName[name] ?? [],
+                         runningPaths: runningBundlePaths())
     }
 
-    nonisolated static func ownAppURL(processName: String, bundleURL: URL, installed: [String: URL]) -> URL? {
+    /// `candidates` are the installed apps carrying the process name, in index
+    /// order. When several share the name (the firefoxpwa "ChatGPT" in
+    /// ~/Applications and OpenAI's ChatGPT in /Applications), the one this
+    /// process stands for is the one whose bundle ID shares the stand-in's product
+    /// prefix (si.filips.firefoxpwa.site.* for si.filips.firefoxpwa.runtime), then
+    /// one that is not running as itself; ties keep index order. Pure.
+    nonisolated static func ownAppURL(processName: String, bundleURL: URL, bundleID: String?,
+                                      candidates: [InstalledApp],
+                                      runningPaths: @autoclosure () -> Set<String>) -> URL? {
         // Only a bundle kept in an app's support folder stands in for another app
         // (firefoxpwa runtime, an embedded engine); Xcode-beta in /Applications does not.
         guard bundleURL.path.contains("/Library/Application Support/") else { return nil }
         let bundleName = bundleURL.deletingPathExtension().lastPathComponent
-        guard bundleName.compare(processName, options: [.caseInsensitive, .diacriticInsensitive]) != .orderedSame,
-              let url = installed[processName],
-              url.standardizedFileURL.path != bundleURL.standardizedFileURL.path else { return nil }
-        return url
+        guard bundleName.compare(processName, options: [.caseInsensitive, .diacriticInsensitive]) != .orderedSame else { return nil }
+        let ownPath = bundleURL.standardizedFileURL.path
+        let others = candidates.filter { $0.url.standardizedFileURL.path != ownPath }
+        guard let first = others.first else { return nil }
+        if others.count == 1 { return first.url }
+        let running = runningPaths()
+        func score(_ app: InstalledApp) -> Int {
+            (sharesProductPrefix(app.bundleID, bundleID) ? 2 : 0)
+                + (running.contains(app.url.standardizedFileURL.path) ? 0 : 1)
+        }
+        var best = first
+        for app in others.dropFirst() where score(app) > score(best) { best = app }
+        return best.url
+    }
+
+    /// Whether two bundle IDs share their first three components (vendor and
+    /// product), case folded. Pure.
+    nonisolated static func sharesProductPrefix(_ a: String, _ b: String?) -> Bool {
+        guard let b else { return false }
+        let pa = a.lowercased().split(separator: ".").prefix(3), pb = b.lowercased().split(separator: ".").prefix(3)
+        return pa.count == 3 && pa.elementsEqual(pb)
     }
 
     /// Bundle paths of every running regular app; an installed app at one of

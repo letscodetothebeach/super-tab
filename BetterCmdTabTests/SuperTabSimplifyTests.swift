@@ -23,16 +23,46 @@ struct SuperTabSimplifyTests {
     @Test("A PWA running from the firefoxpwa runtime resolves to its own app (CASE-LO-06)")
     func pwaIdentity() {
         let runtime = URL(fileURLWithPath: "/Users/x/Library/Application Support/firefoxpwa/runtime/Firefox.app")
-        let chatgpt = URL(fileURLWithPath: "/Users/x/Applications/ChatGPT.app")
-        let installed = ["ChatGPT": chatgpt, "Firefox": URL(fileURLWithPath: "/Applications/Firefox.app")]
-        #expect(SuperTabAppIdentity.ownAppURL(processName: "ChatGPT", bundleURL: runtime, installed: installed) == chatgpt)
+        let chatgpt = InstalledApp(name: "ChatGPT", bundleID: "si.filips.firefoxpwa.site.01ABC",
+                                   url: URL(fileURLWithPath: "/Users/x/Applications/ChatGPT.app"))
+        func own(_ process: String, _ bundle: String, _ candidates: [InstalledApp], id: String? = nil) -> URL? {
+            SuperTabAppIdentity.ownAppURL(processName: process, bundleURL: URL(fileURLWithPath: bundle), bundleID: id,
+                                          candidates: candidates, runningPaths: [])
+        }
+        #expect(own("ChatGPT", runtime.path, [chatgpt], id: "si.filips.firefoxpwa.runtime") == chatgpt.url)
         // An app in /Applications whose process name differs (Xcode-beta runs as "Xcode") is itself.
-        #expect(SuperTabAppIdentity.ownAppURL(processName: "Xcode", bundleURL: URL(fileURLWithPath: "/Applications/Xcode-beta.app"),
-                                              installed: ["Xcode": URL(fileURLWithPath: "/Applications/Xcode.app")]) == nil)
+        #expect(own("Xcode", "/Applications/Xcode-beta.app",
+                    [InstalledApp(name: "Xcode", bundleID: "com.apple.dt.Xcode", url: URL(fileURLWithPath: "/Applications/Xcode.app"))]) == nil)
         // A normal app keeps its own bundle.
-        #expect(SuperTabAppIdentity.ownAppURL(processName: "Firefox", bundleURL: URL(fileURLWithPath: "/Applications/Firefox.app"), installed: installed) == nil)
+        let firefox = InstalledApp(name: "Firefox", bundleID: "org.mozilla.firefox", url: URL(fileURLWithPath: "/Applications/Firefox.app"))
+        #expect(own("Firefox", "/Applications/Firefox.app", [firefox]) == nil)
         // No installed app by that name: keep the bundle.
-        #expect(SuperTabAppIdentity.ownAppURL(processName: "Kaku GUI", bundleURL: URL(fileURLWithPath: "/Applications/Kaku.app"), installed: installed) == nil)
+        #expect(own("Kaku GUI", "/Applications/Kaku.app", []) == nil)
+    }
+
+    @Test("A PWA picks its own app over a same-named app elsewhere, so its custom icon shows (LOO-005)")
+    func pwaIdentityNameClash() {
+        let runtime = URL(fileURLWithPath: "/Users/x/Library/Application Support/firefoxpwa/runtime/Firefox.app")
+        let openAI = InstalledApp(name: "ChatGPT", bundleID: "com.openai.codex", url: URL(fileURLWithPath: "/Applications/ChatGPT.app"))
+        let pwa = InstalledApp(name: "ChatGPT", bundleID: "si.filips.firefoxpwa.site.01ABC",
+                               url: URL(fileURLWithPath: "/Users/x/Applications/ChatGPT.app"))
+        // The index lists the /Applications app first (outside home wins name clashes).
+        let byName = InstalledAppsIndex.appsByName([pwa, openAI], home: "/Users/x")
+        #expect(byName["ChatGPT"]?.map(\.url) == [openAI.url, pwa.url])
+        // Same product prefix as the runtime wins, running or not.
+        for running: Set<String> in [[], [openAI.url.path], [pwa.url.path]] {
+            #expect(SuperTabAppIdentity.ownAppURL(processName: "ChatGPT", bundleURL: runtime, bundleID: "si.filips.firefoxpwa.runtime",
+                                                  candidates: byName["ChatGPT"]!, runningPaths: running) == pwa.url)
+        }
+        // No bundle ID hint: an app already running as itself is not this process.
+        let other = InstalledApp(name: "ChatGPT", bundleID: "com.example.wrapper", url: pwa.url)
+        #expect(SuperTabAppIdentity.ownAppURL(processName: "ChatGPT", bundleURL: runtime, bundleID: "org.example.engine",
+                                              candidates: [openAI, other], runningPaths: [openAI.url.path]) == other.url)
+        // Nothing to tell them apart: index order.
+        #expect(SuperTabAppIdentity.ownAppURL(processName: "ChatGPT", bundleURL: runtime, bundleID: nil,
+                                              candidates: [openAI, other], runningPaths: []) == openAI.url)
+        #expect(SuperTabAppIdentity.sharesProductPrefix("SI.Filips.FirefoxPWA.site.X", "si.filips.firefoxpwa.runtime"))
+        #expect(!SuperTabAppIdentity.sharesProductPrefix("com.openai.codex", "com.openai"))
     }
 
     @Test("A windowless launcher next to the same-named app with a window is dropped (CASE-SW-12)")
