@@ -33,6 +33,9 @@ final class InstalledAppsIndex {
     /// Display name → bundle URL. Resolves the Dock's Handoff item, which names its
     /// app only by display name.
     private(set) var urlsByName: [String: URL] = [:]
+    /// Display name → every installed app with that name, outside `~` first. A
+    /// stand-in process (PWA) picks its own app among same-named ones.
+    private(set) var appsByName: [String: [InstalledApp]] = [:]
     private var building = false
     private var lastBuilt: Date?
     /// Rebuild if the cache is older than this — picks up newly installed apps
@@ -59,15 +62,17 @@ final class InstalledAppsIndex {
             let dockURLs = CatalogFilter.dockBundleIDs().compactMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }
             let scanned = Self.scan(extraAppURLs: dockURLs)
             let urlsByName = Self.urlsByName(scanned, home: NSHomeDirectory())
+            let appsByName = Self.appsByName(scanned, home: NSHomeDirectory())
             DispatchQueue.main.async {
                 guard let self else { return }
-                let old = self.urlsByName
+                let changed = self.urlsByName != urlsByName || self.appsByName != appsByName
                 self.apps = scanned
                 self.urlsByName = urlsByName
+                self.appsByName = appsByName
                 self.building = false
                 self.lastBuilt = Date()
                 // Icons of PWAs depend on this list (SuperTabAppIdentity); drop icons resolved before it existed.
-                if self.urlsByName != old { IconCache.clear() }
+                if changed { IconCache.clear() }
                 self.onRebuilt?()
             }
         }
@@ -86,6 +91,17 @@ final class InstalledAppsIndex {
             result[app.name] = app.url
         }
         return result
+    }
+
+    /// Display name → all apps with that name, apps outside `home` first, scan
+    /// order otherwise. Pure.
+    nonisolated static func appsByName(_ apps: [InstalledApp], home: String) -> [String: [InstalledApp]] {
+        let homePrefix = home + "/"
+        var result: [String: [InstalledApp]] = [:]
+        for app in apps { result[app.name, default: []].append(app) }
+        return result.mapValues { group in
+            group.filter { !$0.url.path.hasPrefix(homePrefix) } + group.filter { $0.url.path.hasPrefix(homePrefix) }
+        }
     }
 
     /// Fuzzy-matched installed apps not already running, in scan order, capped
