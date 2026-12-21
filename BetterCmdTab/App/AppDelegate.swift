@@ -111,6 +111,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         axWaiter = waiter
         waiter.start()
+        #if DEBUG
+        // Super Tab: `--demo` boots the switcher without Accessibility so the
+        // demo hook can open the panel for screenshots. The hotkey stays dead.
+        if ProcessInfo.processInfo.arguments.contains("--demo") { bootController() }
+        #endif
 
         Task { @MainActor in
             // Touch the singleton so it boots its scheduled auto-check task,
@@ -171,7 +176,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let alert = NSAlert()
         alert.messageText = String(localized: "Accessibility access was turned off")
-        alert.informativeText = String(localized: "BetterCmdTab needs Accessibility permission to handle ⌘Tab. Re-enable it in System Settings and the switcher reactivates automatically.")
+        alert.informativeText = String(localized: "Super Tab needs Accessibility permission to handle ⌥Tab. Re-enable it in System Settings and the switcher reactivates automatically.")
         alert.addButton(withTitle: String(localized: "Open Accessibility Settings"))
         alert.addButton(withTitle: String(localized: "Later"))
 
@@ -206,7 +211,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func installStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = item.button {
-            button.image = NSImage(systemSymbolName: "command", accessibilityDescription: "BetterCmdTab")
+            button.image = NSImage(systemSymbolName: "command", accessibilityDescription: "Super Tab")
             button.image?.isTemplate = true
         }
         item.menu = statusMenu.menu

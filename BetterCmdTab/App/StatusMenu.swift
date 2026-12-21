@@ -19,7 +19,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         }
         addItem(to: menu, String(localized: "Check for Updates…"), #selector(checkForUpdates))
         addItem(to: menu, String(localized: "Settings…"), #selector(openSettings), keyEquivalent: ",")
-        addItem(to: menu, String(localized: "Quit BetterCmdTab"), #selector(quit), keyEquivalent: "q")
+        addItem(to: menu, String(localized: "Quit Super Tab"), #selector(quit), keyEquivalent: "q")
     }
 
     private func addItem(to menu: NSMenu, _ title: String, _ action: Selector, keyEquivalent: String = "") {

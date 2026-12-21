@@ -1,61 +1,61 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "BetterCmdTab Settings" : {
+    "Super Tab Settings" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "BetterCmdTab-Einstellungen"
+            "value" : "Super Tab-Einstellungen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "BetterCmdTab Settings"
+            "value" : "Super Tab Settings"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ajustes de BetterCmdTab"
+            "value" : "Ajustes de Super Tab"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Réglages BetterCmdTab"
+            "value" : "Réglages Super Tab"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "BetterCmdTabの設定"
+            "value" : "Super Tabの設定"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ustawienia BetterCmdTab"
+            "value" : "Ustawienia Super Tab"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Настройки BetterCmdTab"
+            "value" : "Настройки Super Tab"
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Параметри BetterCmdTab"
+            "value" : "Параметри Super Tab"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "BetterCmdTab 设置"
+            "value" : "Super Tab 设置"
           }
         }
       }
@@ -66,55 +66,55 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "BetterCmdTab listet die Tabs in Browsern (Safari, Chrome, Arc, Brave, Edge, Vivaldi) auf und wechselt zwischen ihnen, wenn du eine Zeile aufklappst."
+            "value" : "Super Tab listet die Tabs in Browsern (Safari, Chrome, Arc, Brave, Edge, Vivaldi) auf und wechselt zwischen ihnen, wenn du eine Zeile aufklappst."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "BetterCmdTab enumerates and switches tabs in browsers (Safari, Chrome, Arc, Brave, Edge, Vivaldi) when you drill into a row."
+            "value" : "Super Tab enumerates and switches tabs in browsers (Safari, Chrome, Arc, Brave, Edge, Vivaldi) when you drill into a row."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "BetterCmdTab lista las pestañas de los navegadores (Safari, Chrome, Arc, Brave, Edge, Vivaldi) y cambia entre ellas cuando despliegas una fila."
+            "value" : "Super Tab lista las pestañas de los navegadores (Safari, Chrome, Arc, Brave, Edge, Vivaldi) y cambia entre ellas cuando despliegas una fila."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "BetterCmdTab liste les onglets des navigateurs (Safari, Chrome, Arc, Brave, Edge, Vivaldi) et bascule entre eux lorsque vous développez une ligne."
+            "value" : "Super Tab liste les onglets des navigateurs (Safari, Chrome, Arc, Brave, Edge, Vivaldi) et bascule entre eux lorsque vous développez une ligne."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "行を展開したときに、BetterCmdTabがブラウザ（Safari、Chrome、Arc、Brave、Edge、Vivaldi）のタブを一覧表示して切り替えます。"
+            "value" : "行を展開したときに、Super Tabがブラウザ（Safari、Chrome、Arc、Brave、Edge、Vivaldi）のタブを一覧表示して切り替えます。"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "BetterCmdTab wyświetla listę kart w przeglądarkach (Safari, Chrome, Arc, Brave, Edge, Vivaldi) i przełącza się między nimi, gdy rozwijasz wiersz."
+            "value" : "Super Tab wyświetla listę kart w przeglądarkach (Safari, Chrome, Arc, Brave, Edge, Vivaldi) i przełącza się między nimi, gdy rozwijasz wiersz."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "BetterCmdTab получает список вкладок в браузерах (Safari, Chrome, Arc, Brave, Edge, Vivaldi) и переключается между ними, когда вы раскрываете строку."
+            "value" : "Super Tab получает список вкладок в браузерах (Safari, Chrome, Arc, Brave, Edge, Vivaldi) и переключается между ними, когда вы раскрываете строку."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "BetterCmdTab отримує список вкладок у браузерах (Safari, Chrome, Arc, Brave, Edge, Vivaldi) і перемикається між ними, коли ви розгортаєте рядок."
+            "value" : "Super Tab отримує список вкладок у браузерах (Safari, Chrome, Arc, Brave, Edge, Vivaldi) і перемикається між ними, коли ви розгортаєте рядок."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "当你展开某一行时，BetterCmdTab 会列出浏览器（Safari、Chrome、Arc、Brave、Edge、Vivaldi）中的标签页并在它们之间切换。"
+            "value" : "当你展开某一行时，Super Tab 会列出浏览器（Safari、Chrome、Arc、Brave、Edge、Vivaldi）中的标签页并在它们之间切换。"
           }
         }
       }

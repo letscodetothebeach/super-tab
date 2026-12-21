@@ -782,6 +782,9 @@ final class SwitcherController: SwitcherViewDelegate {
     private static let maxSwipeSuppressorReArms = 3
 
     func start() {
+        #if DEBUG
+        installSuperTabDemoHook()
+        #endif
         // The crash-safety guard install + stale symbolic-hotkey heal moved to
         // `AppDelegate.applicationDidFinishLaunching`: they must run before the
         // Accessibility-gated boot (their WindowServer IPC needs no AX) so a
@@ -2285,6 +2288,118 @@ final class SwitcherController: SwitcherViewDelegate {
             applyPanelScopeFilter(SuperTabPrefs.defaultPanelScope)
         }
     }
+
+    // MARK: - Super Tab demo hook (Debug builds only)
+
+    #if DEBUG
+    /// Drives the switcher without the keyboard, for screenshots and UI checks
+    /// on a machine where the Debug build has no Accessibility grant:
+    /// `DistributedNotificationCenter` name `com.letscodetothebeach.supertab.demo`,
+    /// object `open`, `up`, `down`, `left`, `right`, `type:<text>`, `escape` or `close`.
+    private func installSuperTabDemoHook() {
+        DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name("com.letscodetothebeach.supertab.demo"), object: nil, queue: .main
+        ) { [weak self] note in
+            let command = note.object as? String ?? ""
+            MainActor.assumeIsolated { self?.runSuperTabDemo(command) }
+        }
+    }
+
+    private func runSuperTabDemo(_ command: String) {
+        switch command {
+        case "open":
+            guard phase == .idle else { return }
+            mru.syncFrontmost()
+            resolveActiveOptions(for: .switchApps)
+            primedApps = primedAppList()
+            switchSessionKind = .appSwitching
+            startPrimed(delta: 1, sort: effective.sortOrder)
+            primedByHeldChord = false
+            phase = .primed
+            reveal()
+        case "up": handle(.prevRow)
+        case "down": handle(.nextRow)
+        case "left": handle(.spatialLeft)
+        case "right": handle(.spatialRight)
+        case "escape": handle(.escape)
+        case "close": cancel()
+        default:
+            if command.hasPrefix("settings") {
+                let tab = command.split(separator: ":").dropFirst().first.map(String.init)
+                SettingsWindowPresenter.shared.show(selecting: tab)
+                return
+            }
+            if command.hasPrefix("scrollsettings:") {
+                let dy = Double(command.dropFirst(15)) ?? 0
+                if let win = NSApp.windows.filter({ $0.isVisible && $0 !== self.panel })
+                    .max(by: { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }),
+                   let scroll = Self.firstScrollView(in: win.contentView) {
+                    let clip = scroll.contentView
+                    clip.scroll(to: NSPoint(x: 0, y: clip.bounds.origin.y + dy))
+                    scroll.reflectScrolledClipView(clip)
+                }
+                return
+            }
+            if command.hasPrefix("snapwin:") {
+                let path = String(command.dropFirst(8))
+                if let win = NSApp.windows.filter({ $0.isVisible && $0 !== self.panel })
+                    .max(by: { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }),
+                   let view = win.contentView,
+                   let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+                    view.cacheDisplay(in: view.bounds, to: rep)
+                    try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+                }
+                return
+            }
+            if command.hasPrefix("snap:") {
+                superTabSnapshot(to: String(command.dropFirst(5)))
+                return
+            }
+            if command.hasPrefix("type:") {
+                if !searchActive { enterSearch() }
+                for ch in command.dropFirst(5) { handle(.searchInput(ch)) }
+            }
+        }
+    }
+
+    private static func firstScrollView(in view: NSView?) -> NSScrollView? {
+        guard let view else { return nil }
+        var best: NSScrollView?
+        for sub in view.subviews {
+            if let sv = sub as? NSScrollView, (best == nil || sv.frame.width > best!.frame.width) { best = sv }
+            if let inner = firstScrollView(in: sub), (best == nil || inner.frame.width > best!.frame.width) { best = inner }
+        }
+        return best
+    }
+
+    /// Writes the open panel to a PNG: the window server image of our own
+    /// window when allowed, else the view tree drawn over a neutral backdrop.
+    private func superTabSnapshot(to path: String) {
+        guard let content = panel.contentView else { return }
+        let bounds = content.bounds
+        guard let rep = content.bitmapImageRepForCachingDisplay(in: bounds) else { return }
+        content.cacheDisplay(in: bounds, to: rep)
+        let scale = CGFloat(rep.pixelsWide) / max(1, bounds.width)
+        let pad: CGFloat = 60
+        let size = NSSize(width: bounds.width + pad * 2, height: bounds.height + pad * 2)
+        let out = NSImage(size: size)
+        out.lockFocus()
+        let backdrop = NSGradient(starting: NSColor(calibratedRed: 0.20, green: 0.32, blue: 0.55, alpha: 1),
+                                  ending: NSColor(calibratedRed: 0.55, green: 0.30, blue: 0.50, alpha: 1))
+        backdrop?.draw(in: NSRect(origin: .zero, size: size), angle: -45)
+        let card = NSBezierPath(roundedRect: NSRect(x: pad, y: pad, width: bounds.width, height: bounds.height), xRadius: 24, yRadius: 24)
+        NSColor(white: 0.12, alpha: 0.72).setFill()
+        card.fill()
+        NSGraphicsContext.saveGraphicsState()
+        card.addClip()
+        rep.draw(in: NSRect(x: pad, y: pad, width: bounds.width, height: bounds.height))
+        NSGraphicsContext.restoreGraphicsState()
+        out.unlockFocus()
+        guard let tiff = out.tiffRepresentation, let bmp = NSBitmapImageRep(data: tiff) else { return }
+        _ = scale
+        try? bmp.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+    }
+    #endif
 
     // MARK: - Super Tab scope cycling
 

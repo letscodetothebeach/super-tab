@@ -2870,55 +2870,55 @@
         }
       }
     },
-    "BetterCmdTab needs Accessibility permission to handle ⌘Tab. Re-enable it in System Settings and the switcher reactivates automatically." : {
+    "Super Tab needs Accessibility permission to handle ⌥Tab. Re-enable it in System Settings and the switcher reactivates automatically." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "BetterCmdTab benötigt die Bedienungshilfen-Berechtigung für ⌘Tab. Aktiviere sie in den Systemeinstellungen erneut, dann reaktiviert sich der Umschalter automatisch."
+            "value" : "Super Tab benötigt die Bedienungshilfen-Berechtigung für ⌘Tab. Aktiviere sie in den Systemeinstellungen erneut, dann reaktiviert sich der Umschalter automatisch."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "BetterCmdTab necesita el permiso de Accesibilidad para gestionar ⌘Tab. Vuelve a activarlo en Ajustes del Sistema y el conmutador se reactivará automáticamente."
+            "value" : "Super Tab necesita el permiso de Accesibilidad para gestionar ⌘Tab. Vuelve a activarlo en Ajustes del Sistema y el conmutador se reactivará automáticamente."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "BetterCmdTab a besoin de l'autorisation d'Accessibilité pour gérer ⌘Tab. Réactive-la dans Réglages Système et le sélecteur se réactive automatiquement."
+            "value" : "Super Tab a besoin de l'autorisation d'Accessibilité pour gérer ⌘Tab. Réactive-la dans Réglages Système et le sélecteur se réactive automatiquement."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "BetterCmdTabが⌘Tabを処理するには、アクセシビリティのアクセス権が必要です。システム設定で再度オンにすると、スイッチャーは自動的に再開します。"
+            "value" : "Super Tabが⌘Tabを処理するには、アクセシビリティのアクセス権が必要です。システム設定で再度オンにすると、スイッチャーは自動的に再開します。"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "BetterCmdTab potrzebuje uprawnienia Dostępności, aby obsługiwać ⌘Tab. Włącz je ponownie w Ustawieniach systemowych, a przełącznik uaktywni się automatycznie."
+            "value" : "Super Tab potrzebuje uprawnienia Dostępności, aby obsługiwać ⌘Tab. Włącz je ponownie w Ustawieniach systemowych, a przełącznik uaktywni się automatycznie."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "BetterCmdTab требуется разрешение на Универсальный доступ для обработки ⌘Tab. Снова включите его в Системных настройках, и переключатель активируется автоматически."
+            "value" : "Super Tab требуется разрешение на Универсальный доступ для обработки ⌘Tab. Снова включите его в Системных настройках, и переключатель активируется автоматически."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "BetterCmdTab потребує дозволу «Доступність», щоб обробляти ⌘Tab. Увімкніть його знову в Системних параметрах, і перемикач відновить роботу автоматично."
+            "value" : "Super Tab потребує дозволу «Доступність», щоб обробляти ⌘Tab. Увімкніть його знову в Системних параметрах, і перемикач відновить роботу автоматично."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "BetterCmdTab 需要辅助功能权限才能处理 ⌘Tab。请在“系统设置”中重新启用，切换器会自动恢复。"
+            "value" : "Super Tab 需要辅助功能权限才能处理 ⌘Tab。请在“系统设置”中重新启用，切换器会自动恢复。"
           }
         }
       }
@@ -12032,106 +12032,106 @@
         }
       }
     },
-    "Lets BetterCmdTab capture the shortcut and read your open windows. Required to work." : {
+    "Lets Super Tab capture the shortcut and read your open windows. Required to work." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ermöglicht BetterCmdTab, den Kurzbefehl zu erfassen und deine geöffneten Fenster auszulesen. Für die Funktion erforderlich."
+            "value" : "Ermöglicht Super Tab, den Kurzbefehl zu erfassen und deine geöffneten Fenster auszulesen. Für die Funktion erforderlich."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Permite a BetterCmdTab capturar el atajo y leer tus ventanas abiertas. Es obligatorio para funcionar."
+            "value" : "Permite a Super Tab capturar el atajo y leer tus ventanas abiertas. Es obligatorio para funcionar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Permet à BetterCmdTab de capturer le raccourci et de lire vos fenêtres ouvertes. Requis pour fonctionner."
+            "value" : "Permet à Super Tab de capturer le raccourci et de lire vos fenêtres ouvertes. Requis pour fonctionner."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "BetterCmdTabがショートカットを受け取り、開いているウインドウを読み取れるようにします。動作に必須です。"
+            "value" : "Super Tabがショートカットを受け取り、開いているウインドウを読み取れるようにします。動作に必須です。"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pozwala aplikacji BetterCmdTab przechwytywać skrót i odczytywać otwarte okna. Wymagane do działania."
+            "value" : "Pozwala aplikacji Super Tab przechwytywać skrót i odczytywać otwarte okna. Wymagane do działania."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Позволяет BetterCmdTab перехватить сочетание клавиш и прочитать открытые окна. Необходимо для работы."
+            "value" : "Позволяет Super Tab перехватить сочетание клавиш и прочитать открытые окна. Необходимо для работы."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Дає BetterCmdTab змогу перехоплювати скорочення й читати відкриті вікна. Необхідно для роботи."
+            "value" : "Дає Super Tab змогу перехоплювати скорочення й читати відкриті вікна. Необхідно для роботи."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "允许 BetterCmdTab 捕获快捷键并读取已打开的窗口。这是正常工作所必需的。"
+            "value" : "允许 Super Tab 捕获快捷键并读取已打开的窗口。这是正常工作所必需的。"
           }
         }
       }
     },
-    "Lets BetterCmdTab read Safari's favicon store so Safari tab entries show site icons. Optional — other browsers don't need it." : {
+    "Lets Super Tab read Safari's favicon store so Safari tab entries show site icons. Optional — other browsers don't need it." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Erlaubt BetterCmdTab, Safaris Favicon-Speicher zu lesen, damit Safari-Tab-Einträge Website-Symbole zeigen. Optional — andere Browser brauchen es nicht."
+            "value" : "Erlaubt Super Tab, Safaris Favicon-Speicher zu lesen, damit Safari-Tab-Einträge Website-Symbole zeigen. Optional — andere Browser brauchen es nicht."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Permite a BetterCmdTab leer el almacén de favicons de Safari para que las entradas de pestañas de Safari muestren los iconos de los sitios. Opcional: otros navegadores no lo necesitan."
+            "value" : "Permite a Super Tab leer el almacén de favicons de Safari para que las entradas de pestañas de Safari muestren los iconos de los sitios. Opcional: otros navegadores no lo necesitan."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Permet à BetterCmdTab de lire le stockage des favicons de Safari pour que les entrées d'onglets Safari affichent les icônes des sites. Facultatif — les autres navigateurs n'en ont pas besoin."
+            "value" : "Permet à Super Tab de lire le stockage des favicons de Safari pour que les entrées d'onglets Safari affichent les icônes des sites. Facultatif — les autres navigateurs n'en ont pas besoin."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "BetterCmdTabがSafariのファビコン保存領域を読み取れるようにし、Safariのタブ項目にサイトのアイコンを表示します。任意です。ほかのブラウザでは不要です。"
+            "value" : "Super TabがSafariのファビコン保存領域を読み取れるようにし、Safariのタブ項目にサイトのアイコンを表示します。任意です。ほかのブラウザでは不要です。"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pozwala BetterCmdTab odczytywać magazyn favicon Safari, aby wpisy kart Safari pokazywały ikony stron. Opcjonalne — inne przeglądarki tego nie potrzebują."
+            "value" : "Pozwala Super Tab odczytywać magazyn favicon Safari, aby wpisy kart Safari pokazywały ikony stron. Opcjonalne — inne przeglądarki tego nie potrzebują."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Позволяет BetterCmdTab читать хранилище значков Safari, чтобы у вкладок Safari отображались значки сайтов. Необязательно — другим браузерам это не требуется."
+            "value" : "Позволяет Super Tab читать хранилище значков Safari, чтобы у вкладок Safari отображались значки сайтов. Необязательно — другим браузерам это не требуется."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Дає BetterCmdTab змогу читати сховище значків Safari, щоб вкладки Safari показували значки сайтів. Необов’язково — іншим браузерам це не потрібно."
+            "value" : "Дає Super Tab змогу читати сховище значків Safari, щоб вкладки Safari показували значки сайтів. Необов’язково — іншим браузерам це не потрібно."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "允许 BetterCmdTab 读取 Safari 的网站图标存储，使 Safari 标签页条目显示网站图标。可选——其他浏览器不需要此权限。"
+            "value" : "允许 Super Tab 读取 Safari 的网站图标存储，使 Safari 标签页条目显示网站图标。可选——其他浏览器不需要此权限。"
           }
         }
       }
@@ -15625,54 +15625,54 @@
         }
       }
     },
-    "Open BetterCmdTab automatically when you log in." : {
+    "Open Super Tab automatically when you log in." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Öffnet BetterCmdTab automatisch, wenn du dich anmeldest."
+            "value" : "Öffnet Super Tab automatisch, wenn du dich anmeldest."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abre BetterCmdTab automáticamente al iniciar sesión."
+            "value" : "Abre Super Tab automáticamente al iniciar sesión."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ouvre BetterCmdTab automatiquement à l’ouverture de votre session."
+            "value" : "Ouvre Super Tab automatiquement à l’ouverture de votre session."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ログイン時にBetterCmdTabを自動的に開きます。"
+            "value" : "ログイン時にSuper Tabを自動的に開きます。"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Otwieraj BetterCmdTab automatycznie po zalogowaniu."
+            "value" : "Otwieraj Super Tab automatycznie po zalogowaniu."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Запускать BetterCmdTab автоматически при входе в систему."
+            "value" : "Запускать Super Tab автоматически при входе в систему."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Автоматично відкривати BetterCmdTab під час входу в систему."
+            "value" : "Автоматично відкривати Super Tab під час входу в систему."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "登录时自动打开 BetterCmdTab。"
+            "value" : "登录时自动打开 Super Tab。"
           }
         }
       }
@@ -17603,54 +17603,54 @@
         }
       }
     },
-    "Quit BetterCmdTab" : {
+    "Quit Super Tab" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "BetterCmdTab beenden"
+            "value" : "Super Tab beenden"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Salir de BetterCmdTab"
+            "value" : "Salir de Super Tab"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quitter BetterCmdTab"
+            "value" : "Quitter Super Tab"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "BetterCmdTabを終了"
+            "value" : "Super Tabを終了"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zakończ BetterCmdTab"
+            "value" : "Zakończ Super Tab"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Завершить BetterCmdTab"
+            "value" : "Завершить Super Tab"
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Завершити BetterCmdTab"
+            "value" : "Завершити Super Tab"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "退出 BetterCmdTab"
+            "value" : "退出 Super Tab"
           }
         }
       }
@@ -17759,55 +17759,55 @@
         }
       }
     },
-    "Re-enable the system's ⌘Tab and ⌘` — for example if they got stuck off after a crash. BetterCmdTab hands them back to macOS until you next relaunch it." : {
+    "Re-enable the system's ⌘Tab and ⌘` — for example if they got stuck off after a crash. Super Tab hands them back to macOS until you next relaunch it." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aktiviere ⌘Tab und ⌘` des Systems erneut – etwa wenn sie nach einem Absturz deaktiviert blieben. BetterCmdTab gibt sie an macOS zurück, bis du es neu startest."
+            "value" : "Aktiviere ⌘Tab und ⌘` des Systems erneut – etwa wenn sie nach einem Absturz deaktiviert blieben. Super Tab gibt sie an macOS zurück, bis du es neu startest."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vuelve a activar ⌘Tab y ⌘` del sistema, por ejemplo si se quedaron desactivados tras un fallo. BetterCmdTab los devuelve a macOS hasta que lo reinicies."
+            "value" : "Vuelve a activar ⌘Tab y ⌘` del sistema, por ejemplo si se quedaron desactivados tras un fallo. Super Tab los devuelve a macOS hasta que lo reinicies."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Réactive ⌘Tab et ⌘` du système — par exemple s'ils sont restés désactivés après un plantage. BetterCmdTab les rend à macOS jusqu'au prochain redémarrage."
+            "value" : "Réactive ⌘Tab et ⌘` du système — par exemple s'ils sont restés désactivés après un plantage. Super Tab les rend à macOS jusqu'au prochain redémarrage."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "システムの⌘Tabと⌘`を再度有効にします。クラッシュ後にオフのままになった場合などに使います。BetterCmdTabは次に再起動するまで、これらをmacOSに返します。"
+            "value" : "システムの⌘Tabと⌘`を再度有効にします。クラッシュ後にオフのままになった場合などに使います。Super Tabは次に再起動するまで、これらをmacOSに返します。"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ponownie włącz systemowe ⌘Tab i ⌘` — np. jeśli zostały wyłączone po awarii. BetterCmdTab oddaje je systemowi macOS do następnego uruchomienia aplikacji."
+            "value" : "Ponownie włącz systemowe ⌘Tab i ⌘` — np. jeśli zostały wyłączone po awarii. Super Tab oddaje je systemowi macOS do następnego uruchomienia aplikacji."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Восстановить системные сочетания ⌘Tab и ⌘` — например, если они отключились после сбоя. BetterCmdTab вернёт их в macOS до следующего перезапуска приложения."
+            "value" : "Восстановить системные сочетания ⌘Tab и ⌘` — например, если они отключились после сбоя. Super Tab вернёт их в macOS до следующего перезапуска приложения."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Знову ввімкнути системні ⌘Tab і ⌘` — наприклад, якщо вони залишилися вимкненими після збою. BetterCmdTab поверне їх macOS до свого наступного запуску."
+            "value" : "Знову ввімкнути системні ⌘Tab і ⌘` — наприклад, якщо вони залишилися вимкненими після збою. Super Tab поверне їх macOS до свого наступного запуску."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "重新启用系统的 ⌘Tab 和 ⌘` — 例如崩溃后它们卡在关闭状态时。BetterCmdTab 会把它们交还给 macOS，直到你下次重新启动它。"
+            "value" : "重新启用系统的 ⌘Tab 和 ⌘` — 例如崩溃后它们卡在关闭状态时。Super Tab 会把它们交还给 macOS，直到你下次重新启动它。"
           }
         }
       }
@@ -22645,7 +22645,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Проведите по трекпаду по горизонтали таким числом пальцев, какое задано ниже. BetterCmdTab считывает жест напрямую, поэтому менять системные настройки не требуется."
+            "value" : "Проведите по трекпаду по горизонтали таким числом пальцев, какое задано ниже. Super Tab считывает жест напрямую, поэтому менять системные настройки не требуется."
           }
         },
         "uk" : {
@@ -24854,106 +24854,106 @@
         }
       }
     },
-    "This file isn't a valid BetterCmdTab settings export." : {
+    "This file isn't a valid Super Tab settings export." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diese Datei ist kein gültiger BetterCmdTab-Einstellungsexport."
+            "value" : "Diese Datei ist kein gültiger Super Tab-Einstellungsexport."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este archivo no es una exportación de ajustes de BetterCmdTab válida."
+            "value" : "Este archivo no es una exportación de ajustes de Super Tab válida."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ce fichier n'est pas un export de réglages BetterCmdTab valide."
+            "value" : "Ce fichier n'est pas un export de réglages Super Tab valide."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このファイルは有効なBetterCmdTabの設定ファイルではありません。"
+            "value" : "このファイルは有効なSuper Tabの設定ファイルではありません。"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ten plik nie jest prawidłowym eksportem ustawień BetterCmdTab."
+            "value" : "Ten plik nie jest prawidłowym eksportem ustawień Super Tab."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Этот файл не является допустимым экспортом настроек BetterCmdTab."
+            "value" : "Этот файл не является допустимым экспортом настроек Super Tab."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Цей файл не є дійсним експортом параметрів BetterCmdTab."
+            "value" : "Цей файл не є дійсним експортом параметрів Super Tab."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此文件不是有效的 BetterCmdTab 设置导出文件。"
+            "value" : "此文件不是有效的 Super Tab 设置导出文件。"
           }
         }
       }
     },
-    "This settings file uses a newer format (version %lld) than this version of BetterCmdTab can read. Update the app and try again." : {
+    "This settings file uses a newer format (version %lld) than this version of Super Tab can read. Update the app and try again." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diese Einstellungsdatei verwendet ein neueres Format (Version %lld), als diese Version von BetterCmdTab lesen kann. Aktualisiere die App und versuche es erneut."
+            "value" : "Diese Einstellungsdatei verwendet ein neueres Format (Version %lld), als diese Version von Super Tab lesen kann. Aktualisiere die App und versuche es erneut."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este archivo de ajustes usa un formato más reciente (versión %lld) del que esta versión de BetterCmdTab puede leer. Actualiza la app e inténtalo de nuevo."
+            "value" : "Este archivo de ajustes usa un formato más reciente (versión %lld) del que esta versión de Super Tab puede leer. Actualiza la app e inténtalo de nuevo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ce fichier de réglages utilise un format plus récent (version %lld) que celui que cette version de BetterCmdTab peut lire. Mettez l'app à jour et réessayez."
+            "value" : "Ce fichier de réglages utilise un format plus récent (version %lld) que celui que cette version de Super Tab peut lire. Mettez l'app à jour et réessayez."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この設定ファイルは、このバージョンのBetterCmdTabでは読み込めない新しい形式（バージョン%lld）です。アプリをアップデートしてからもう一度お試しください。"
+            "value" : "この設定ファイルは、このバージョンのSuper Tabでは読み込めない新しい形式（バージョン%lld）です。アプリをアップデートしてからもう一度お試しください。"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ten plik ustawień używa nowszego formatu (wersja %lld), niż potrafi odczytać ta wersja BetterCmdTab. Zaktualizuj aplikację i spróbuj ponownie."
+            "value" : "Ten plik ustawień używa nowszego formatu (wersja %lld), niż potrafi odczytać ta wersja Super Tab. Zaktualizuj aplikację i spróbuj ponownie."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Этот файл настроек использует более новый формат (версия %lld), чем может прочитать текущая версия BetterCmdTab. Обновите приложение и повторите попытку."
+            "value" : "Этот файл настроек использует более новый формат (версия %lld), чем может прочитать текущая версия Super Tab. Обновите приложение и повторите попытку."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Цей файл параметрів має новіший формат (версія %lld), ніж може прочитати ця версія BetterCmdTab. Оновіть програму й спробуйте ще раз."
+            "value" : "Цей файл параметрів має новіший формат (версія %lld), ніж може прочитати ця версія Super Tab. Оновіть програму й спробуйте ще раз."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此设置文件使用了更新的格式（版本 %lld），当前版本的 BetterCmdTab 无法读取。请更新应用后重试。"
+            "value" : "此设置文件使用了更新的格式（版本 %lld），当前版本的 Super Tab 无法读取。请更新应用后重试。"
           }
         }
       }
