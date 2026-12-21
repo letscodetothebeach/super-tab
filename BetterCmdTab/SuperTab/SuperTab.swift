@@ -27,12 +27,12 @@ enum PanelScope: String, CaseIterable, Sendable {
         self == .currentSpace ? .visibleSpaces : .allSpaces
     }
 
-    /// The next scope in the cycle, clamped at both ends (no wrap, so holding
-    /// ↓ lands on Dock and stays there).
+    /// The next scope in the cycle; wraps at both ends (Space → All → Dock → Space).
     func stepped(by delta: Int) -> PanelScope {
         let all = Self.allCases
         let i = all.firstIndex(of: self) ?? 0
-        return all[max(0, min(all.count - 1, i + delta))]
+        let n = all.count
+        return all[((i + delta) % n + n) % n]
     }
 }
 
@@ -53,10 +53,40 @@ enum PanelGlassStyle: String, CaseIterable {
     }
 }
 
+/// "Open on" setting: remember the last scope (default) or always one scope.
+enum OpenScopeMode: Equatable, Sendable {
+    case remember
+    case fixed(PanelScope)
+
+    init?(rawValue: String) {
+        if rawValue == "remember" { self = .remember; return }
+        guard let scope = PanelScope(rawValue: rawValue) else { return nil }
+        self = .fixed(scope)
+    }
+
+    var rawValue: String {
+        switch self {
+        case .remember: return "remember"
+        case .fixed(let scope): return scope.rawValue
+        }
+    }
+
+    static let allCases: [OpenScopeMode] = [.remember] + PanelScope.allCases.map { .fixed($0) }
+
+    var displayName: String {
+        switch self {
+        case .remember: return String(localized: "Last used")
+        case .fixed(let scope): return scope.displayName
+        }
+    }
+}
+
 enum SuperTabPrefs {
     enum Keys {
         static let arrowKeysCycleScope = "SuperTab.arrowKeysCycleScope"
         static let defaultPanelScope = "SuperTab.defaultPanelScope"
+        static let openScopeMode = "SuperTab.openScopeMode"
+        static let lastPanelScope = "SuperTab.lastPanelScope"
         static let motionDurationMs = "SuperTab.motionDurationMs"
         static let glassStyle = "SuperTab.glassStyle"
     }
@@ -76,7 +106,27 @@ enum SuperTabPrefs {
         set { UserDefaults.standard.set(newValue, forKey: Keys.arrowKeysCycleScope) }
     }
 
-    /// The scope the switcher opens on.
+    /// Which scope the switcher opens on: the last one used, or a fixed one.
+    static var openScopeMode: OpenScopeMode {
+        get { UserDefaults.standard.string(forKey: Keys.openScopeMode).flatMap(OpenScopeMode.init(rawValue:)) ?? .remember }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: Keys.openScopeMode) }
+    }
+
+    /// The scope the switcher was last left on (saved on every change, so Esc keeps it too).
+    static var lastPanelScope: PanelScope {
+        get { UserDefaults.standard.string(forKey: Keys.lastPanelScope).flatMap(PanelScope.init(rawValue:)) ?? .allApps }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: Keys.lastPanelScope) }
+    }
+
+    /// The scope the next opening uses.
+    static var openingScope: PanelScope {
+        switch openScopeMode {
+        case .remember: return lastPanelScope
+        case .fixed(let scope): return scope
+        }
+    }
+
+    /// The fixed scope of 0.1.x (kept for the old settings row until it is replaced).
     static var defaultPanelScope: PanelScope {
         get { UserDefaults.standard.string(forKey: Keys.defaultPanelScope).flatMap(PanelScope.init(rawValue:)) ?? .allApps }
         set { UserDefaults.standard.set(newValue.rawValue, forKey: Keys.defaultPanelScope) }
@@ -103,5 +153,25 @@ enum DockApps {
                 .replacingOccurrences(of: ".app", with: "", options: [.anchored, .backwards])
             return SwitcherRow(launchable: InstalledApp(name: name, bundleID: id, url: url))
         }
+    }
+}
+
+/// Super Tab search: app names only (never window titles), best match first,
+/// ties in the incoming (most recently used) order. Pure, so it is unit tested.
+enum SuperTabSearch {
+    static func rankedMatches(preparedQuery: FuzzyMatch.PreparedQuery, foldedAppNames: [String]) -> [Int] {
+        var scored: [(idx: Int, score: Int)] = []
+        scored.reserveCapacity(foldedAppNames.count)
+        for (i, name) in foldedAppNames.enumerated() {
+            if let s = FuzzyMatch.scoreFolded(preparedQuery: preparedQuery, foldedAppName: name, foldedWindowTitle: "") {
+                scored.append((i, s))
+            }
+        }
+        scored.sort { $0.score != $1.score ? $0.score > $1.score : $0.idx < $1.idx }
+        return scored.map(\.idx)
+    }
+
+    static func rankedMatches(query: String, appNames: [String]) -> [Int] {
+        rankedMatches(preparedQuery: FuzzyMatch.prepareQuery(FuzzyMatch.fold(query)), foldedAppNames: appNames.map(FuzzyMatch.fold))
     }
 }

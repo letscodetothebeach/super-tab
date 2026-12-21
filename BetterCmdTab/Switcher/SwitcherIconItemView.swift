@@ -379,6 +379,11 @@ final class SwitcherIconItemView: NSView, SwitcherItemViewProtocol {
     /// Launch/reopen rows return their single cue, so they never stack a
     /// redundant no-window glyph on top.
     private static func indicators(for row: SwitcherRow) -> [SwitcherIndicator] {
+        // Super Tab: an icon and a name, nothing under it (no window, hidden, minimized, audio, Launch cues).
+        return []
+    }
+
+    private static func upstreamIndicators(for row: SwitcherRow) -> [SwitcherIndicator] {
         if row.isLaunchable { return [.launch] }
         if row.isRecentlyClosed { return [.reopen] }
         if row.isPlaceholder || row.handoff != nil { return [] }

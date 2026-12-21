@@ -46,6 +46,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         SwitcherController.healStaleSymbolicHotkeyDisable()
 
         BetterShortcuts.installDisplayNames()
+        // Super Tab keeps only its own ⌥Tab trigger; clear every other shortcut first.
+        SuperTabShortcutPolicy.apply()
+        // Build the installed-app list now, so the first search already finds apps that are not running.
+        InstalledAppsIndex.shared.warmUp()
         DirectActivation.installHandlers()
         ScopedSwitch.installHandlers()
         WindowManagement.installHandlers()

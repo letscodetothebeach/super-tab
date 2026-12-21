@@ -2281,11 +2281,17 @@ final class SwitcherController: SwitcherViewDelegate {
         // Apply this profile's in-panel action keys (#5) for the reveal; the
         // change-guard skips the tap write when the map is unchanged.
         pushPanelKeyBindings()
-        // Super Tab: every trigger opens on the default scope.
+        // Super Tab: refresh the installed-app list when stale, and re-run an open search when it lands.
+        InstalledAppsIndex.shared.ensureFresh()
+        InstalledAppsIndex.shared.onRebuilt = { [weak self] in
+            guard let self, self.phase == .visible, self.searchActive, !self.searchQuery.isEmpty else { return }
+            self.refreshDisplay()
+        }
+        // Super Tab: the app switcher opens on the remembered (or the chosen) scope.
         panelScope = .allApps
         scopeBaseConfig = activeFilterConfig
-        if case .switchApps = target, SuperTabPrefs.defaultPanelScope != .allApps {
-            applyPanelScopeFilter(SuperTabPrefs.defaultPanelScope)
+        if case .switchApps = target, SuperTabPrefs.openingScope != .allApps {
+            applyPanelScopeFilter(SuperTabPrefs.openingScope)
         }
     }
 
@@ -2457,7 +2463,14 @@ final class SwitcherController: SwitcherViewDelegate {
         let next = panelScope.stepped(by: delta)
         guard next != panelScope else { return }
         applyPanelScopeFilter(next)
+        SuperTabPrefs.lastPanelScope = next
         rebuildRowsForPanelScope(showScopeBar: true)
+    }
+
+    /// The strip is shown for the app switcher only (not a scoped shortcut).
+    private var panelScopeStrip: (names: [String], current: Int)? {
+        guard case .switchApps = activeTarget, activeScope == nil else { return nil }
+        return (PanelScope.allCases.map(\.displayName), PanelScope.allCases.firstIndex(of: panelScope) ?? 0)
     }
 
     /// Rebuild the visible rows for `panelScope`, adding launch tiles for Dock
@@ -2475,10 +2488,8 @@ final class SwitcherController: SwitcherViewDelegate {
                 dockBundleIDs: ids, bundleID: { $0.bundleIdentifier }, pid: { $0.pid })
         }
         baseRows = built
-        eachSwitcher { $0.setScopeLabel(panelScope.displayName) }
-        if showScopeBar, !searchActive, Preferences.shared.fuzzySearchEnabled {
-            enterSearch()
-        }
+        let strip = panelScopeStrip
+        eachSwitcher { $0.setScopes(strip?.names, current: strip?.current ?? 0) }
         refreshDisplay(resetSelectionToTop: true)
     }
 
@@ -3884,8 +3895,9 @@ final class SwitcherController: SwitcherViewDelegate {
         let sessionScreen = resolveSessionScreen()
         preparePanels(on: sessionScreen)
         currentMetrics = makeMetrics()
+        let scopeStrip = panelScopeStrip
         eachSwitcher {
-            $0.setScopeLabel(panelScope.displayName)
+            $0.setScopes(scopeStrip?.names, current: scopeStrip?.current ?? 0)
             $0.applyGlassStyle()
             $0.configure(rows: rows, labels: displayLabels, selectedIndex: index, metrics: currentMetrics, effective: effective, highlightPrefix: letterBuffer)
         }
@@ -6673,26 +6685,9 @@ final class SwitcherController: SwitcherViewDelegate {
             // Strip + arrayize the query once per refresh (it's identical for
             // every row) so scoring a whole row set doesn't re-allocate per row.
             let preparedQuery = FuzzyMatch.prepareQuery(foldedQuery)
-            var matched: [Int] = []
-            if rankBest {
-                // Score every match, then present best-first; ties keep the
-                // original (MRU/catalog) order via the index tie-break.
-                var scored: [(idx: Int, score: Int)] = []
-                scored.reserveCapacity(srcRows.count)
-                for i in srcRows.indices {
-                    if let s = FuzzyMatch.scoreFolded(preparedQuery: preparedQuery, foldedAppName: srcFolded[i].app, foldedWindowTitle: srcFolded[i].title) {
-                        scored.append((idx: i, score: s))
-                    }
-                }
-                scored.sort { $0.score != $1.score ? $0.score > $1.score : $0.idx < $1.idx }
-                matched = scored.map(\.idx)
-            } else {
-                matched.reserveCapacity(srcRows.count)
-                for i in srcRows.indices
-                where FuzzyMatch.matchesFolded(foldedQuery: foldedQuery, foldedAppName: srcFolded[i].app, foldedWindowTitle: srcFolded[i].title) {
-                    matched.append(i)
-                }
-            }
+            // Super Tab: app names only, best match first (SEA-001, SEA-004).
+            let matched = SuperTabSearch.rankedMatches(preparedQuery: preparedQuery, foldedAppNames: srcFolded.map(\.app))
+            _ = rankBest
             // Tab expansion can produce far more rows than there were windows, so
             // the expanded path bounds the result to the slot count that existed
             // before expansion — see `fitSearchSlots` for who gets those slots.

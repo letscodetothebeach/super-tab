@@ -2982,6 +2982,7 @@ final class Preferences: ObservableObject {
         self.animationsEnabled = defaults.object(forKey: Keys.animationsEnabled) as? Bool ?? true
         self.fadeInDurationMs = Self.loadClamped(Keys.fadeInDurationMs, default: 0, clamp: Self.clampFadeDuration, from: defaults)
         self.fadeOutDurationMs = Self.loadClamped(Keys.fadeOutDurationMs, default: 0, clamp: Self.clampFadeDuration, from: defaults)
+        applySuperTabPolicy()
     }
 
     /// Re-read every preference from `UserDefaults` into the published
@@ -3130,6 +3131,7 @@ final class Preferences: ObservableObject {
         animationsEnabled = defaults.object(forKey: Keys.animationsEnabled) as? Bool ?? true
         fadeInDurationMs = Self.loadClamped(Keys.fadeInDurationMs, default: 0, clamp: Self.clampFadeDuration, from: defaults)
         fadeOutDurationMs = Self.loadClamped(Keys.fadeOutDurationMs, default: 0, clamp: Self.clampFadeDuration, from: defaults)
+        applySuperTabPolicy()
     }
 }
 

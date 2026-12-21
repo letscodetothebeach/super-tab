@@ -215,9 +215,16 @@ final class SwitcherView: NSView {
     /// the firing shortcut's overrides instead of the global preferences.
     private var effective: EffectiveSettings = .defaults
 
-    /// Super Tab: the scope name shown at the right of the search chip.
-    func setScopeLabel(_ text: String?) {
-        searchBar.update(scope: text)
+    /// Super Tab: the scope strip (This Space · All Apps · Dock) is shown at the
+    /// top of the panel at all times while a scope is set, not only while typing.
+    private var scopeStripShown = false
+    /// The bar row is on screen: while typing, or while the scope strip is shown.
+    private var barVisible: Bool = false
+
+    /// Super Tab: the scope names and the current one; nil hides the strip.
+    func setScopes(_ names: [String]?, current: Int) {
+        scopeStripShown = names != nil
+        searchBar.update(scopes: names ?? [], current: current)
     }
 
     func configure(rows: [SwitcherRow], labels: [String], selectedIndex: Int, metrics: SwitcherMetrics, effective: EffectiveSettings, highlightPrefix: String = "", searchActive: Bool = false, searchQuery: String = "", tabStripItems: [TabStripItem]? = nil, tabStripSelectedIndex: Int = 0) {
@@ -237,7 +244,7 @@ final class SwitcherView: NSView {
         // the incoming `metrics` so every downstream sizing path (layout math and
         // the item views, which read the stored metrics) uses the fitted scale.
         let metrics = fittedMetrics(
-            metrics, count: rows.count, previewAspectRatios: ratios, searchActive: searchActive, tabActive: stripActiveNew
+            metrics, count: rows.count, previewAspectRatios: ratios, searchActive: searchActive || scopeStripShown, tabActive: stripActiveNew
         )
         let screenFrame = layoutScreenFrame()
         let geometryChanged =
@@ -245,7 +252,7 @@ final class SwitcherView: NSView {
             metrics != self.metrics ||
             ratios != previewAspectRatios ||
             (!ratios.isEmpty && columnCapChanged) ||
-            searchActive != self.searchActive ||
+            (searchActive || scopeStripShown) != self.barVisible ||
             stripActiveNew != self.tabStripActive ||
             screenFrame != layoutScreenFrameUsed
         self.layoutScreenFrameUsed = screenFrame
@@ -256,6 +263,7 @@ final class SwitcherView: NSView {
         self.labels = labels
         self.highlightPrefix = highlightPrefix
         self.searchActive = searchActive
+        self.barVisible = searchActive || scopeStripShown
         // Selection highlight / jump-letter color (#185) — the macOS accent by
         // default, re-read per reveal so both a settings change and a system
         // accent change land on the next open without any observer.
@@ -263,11 +271,11 @@ final class SwitcherView: NSView {
         self.selectedIndex = selectedIndex
         // Only when it's on screen: this runs on every reveal, and the common
         // ⌘Tab has no search bar to configure.
-        if searchActive {
-            searchBar.update(query: searchQuery)
+        if barVisible {
+            searchBar.update(query: searchActive ? searchQuery : nil)
             searchBar.apply(metrics: metrics, face: effective.fontFace)
         }
-        searchBar.isHidden = !searchActive
+        searchBar.isHidden = !barVisible
         if let items = tabStripItems, !items.isEmpty {
             tabStrip.configure(items: items, selectedIndex: tabStripSelectedIndex)
             tabStrip.isHidden = false
@@ -779,7 +787,7 @@ final class SwitcherView: NSView {
 
     /// Vertical strip reserved above the list for the search bar plus a gap.
     private var reservedSearchHeight: CGFloat {
-        metrics.reservedSearchHeight(active: searchActive)
+        metrics.reservedSearchHeight(active: barVisible)
     }
     /// Height the tab strip occupies under the list (with a gap).
     private var tabStripHeight: CGFloat { TabStripView.stripHeight }
@@ -794,7 +802,7 @@ final class SwitcherView: NSView {
         // to shrink it to a single tile. Floor it while search is open (the floor
         // depends only on `searchActive`, never on the query, so typing resizes
         // the panel no more often than it already did).
-        if searchActive { size.width = max(size.width, metrics.searchMinPanelWidth) }
+        if barVisible { size.width = max(size.width, metrics.searchMinPanelWidth) }
         return size
     }
 
@@ -811,7 +819,7 @@ final class SwitcherView: NSView {
         )
 
         let outer = metrics.outerPadding
-        if searchActive {
+        if barVisible {
             searchBar.frame = NSRect(
                 x: outer,
                 y: bounds.height - outer - metrics.searchBarHeight,
@@ -1472,10 +1480,11 @@ private final class SwitcherSearchBarView: NSView {
     private let chip = NSView()
     private let icon = NSImageView()
     private let field = NSTextField(labelWithString: "")
-    /// Super Tab: the current scope ("This Space", "All Apps", "Dock"), drawn after the query.
+    /// Super Tab: the three scopes, the current one in full label color, drawn after the query.
     private let scopeField = NSTextField(labelWithString: "")
-    private var lastQuery: String?
-    private var lastScope: String?
+    private var lastQuery: String??
+    private var lastScopes: [String] = []
+    private var lastScopeIndex = -1
     // A sentence-long hint stretched the empty chip wider than any query ever makes it;
     // the magnifier already says what the field does. Reuses a string the catalog
     // already carries, so no translation is lost.
@@ -1528,8 +1537,13 @@ private final class SwitcherSearchBarView: NSView {
         let pad = chipPadding
         let gap = chipSpacing
         let leading = pad + iconSize + gap
-        let text = field.intrinsicContentSize   // measured once: this runs per keystroke
-        let scopeSize = scopeField.isHidden ? .zero : scopeField.intrinsicContentSize
+        var text = field.intrinsicContentSize   // measured once: this runs per keystroke
+        text.width += 6   // the label truncates at exactly its intrinsic width
+        // Measure the attributed text itself: the label's intrinsic size lags a bold/regular mix.
+        let scopeSize: NSSize = scopeField.isHidden ? .zero : {
+            let r = scopeField.attributedStringValue.boundingRect(with: NSSize(width: 10_000, height: 100), options: [.usesLineFragmentOrigin])
+            return NSSize(width: ceil(r.width) + 4, height: ceil(r.height))
+        }()
         let scopeWidth = scopeField.isHidden ? 0 : ceil(scopeSize.width) + gap * 2
         let width = min(max(leading + ceil(text.width) + scopeWidth + pad, chipMinWidth), bounds.width)
 
@@ -1557,19 +1571,33 @@ private final class SwitcherSearchBarView: NSView {
     /// badge repaint) don't dirty the text field or the chip's width. The guard
     /// compares the query and not what's rendered, or a query that happens to
     /// equal the placeholder would be drawn in placeholder gray.
-    func update(scope: String?) {
-        guard lastScope != scope else { return }
-        lastScope = scope
-        scopeField.stringValue = scope.map { "· \($0)" } ?? ""
-        scopeField.isHidden = scope == nil
+    func update(scopes: [String], current: Int) {
+        guard lastScopes != scopes || lastScopeIndex != current else { return }
+        lastScopes = scopes
+        lastScopeIndex = current
+        let size = scopeField.font?.pointSize ?? 12
+        let text = NSMutableAttributedString()
+        for (i, name) in scopes.enumerated() {
+            if i > 0 { text.append(NSAttributedString(string: "   ")) }
+            let on = i == current
+            text.append(NSAttributedString(string: name, attributes: [
+                .font: NSFont.systemFont(ofSize: size, weight: on ? .bold : .medium),
+                .foregroundColor: on ? NSColor.labelColor : NSColor.tertiaryLabelColor,
+            ]))
+        }
+        scopeField.attributedStringValue = text
+        scopeField.setAccessibilityLabel(scopes.indices.contains(current) ? scopes[current] : nil)
+        scopeField.isHidden = scopes.isEmpty
         needsLayout = true
     }
 
-    func update(query: String) {
-        guard lastQuery != query else { return }
-        lastQuery = query
-        field.stringValue = query.isEmpty ? placeholder : query
-        field.textColor = query.isEmpty ? .tertiaryLabelColor : .labelColor
+    /// `nil`: not searching; the chip shows the placeholder.
+    func update(query: String?) {
+        guard lastQuery != .some(query) else { return }
+        lastQuery = .some(query)
+        let q = query ?? ""
+        field.stringValue = q.isEmpty ? placeholder : q
+        field.textColor = q.isEmpty ? .tertiaryLabelColor : .labelColor
         needsLayout = true
     }
 

@@ -744,11 +744,11 @@ final class AppearanceSettingsViewController: SettingsTabViewController {
 
         defaultScopePopup.controlSize = .small
         defaultScopePopup.removeAllItems()
-        for scope in PanelScope.allCases {
-            defaultScopePopup.addItem(withTitle: scope.displayName)
-            defaultScopePopup.lastItem?.representedObject = scope.rawValue
+        for mode in OpenScopeMode.allCases {
+            defaultScopePopup.addItem(withTitle: mode.displayName)
+            defaultScopePopup.lastItem?.representedObject = mode.rawValue
         }
-        defaultScopePopup.selectItem(at: PanelScope.allCases.firstIndex(of: SuperTabPrefs.defaultPanelScope) ?? 1)
+        defaultScopePopup.selectItem(at: OpenScopeMode.allCases.firstIndex(of: SuperTabPrefs.openScopeMode) ?? 0)
         defaultScopePopup.target = self
         defaultScopePopup.action = #selector(defaultScopeChanged(_:))
         addRow(to: section, title: String(localized: "Open on"),
@@ -779,8 +779,8 @@ final class AppearanceSettingsViewController: SettingsTabViewController {
     }
 
     @objc private func defaultScopeChanged(_ sender: NSPopUpButton) {
-        if let raw = sender.selectedItem?.representedObject as? String, let scope = PanelScope(rawValue: raw) {
-            SuperTabPrefs.defaultPanelScope = scope
+        if let raw = sender.selectedItem?.representedObject as? String, let mode = OpenScopeMode(rawValue: raw) {
+            SuperTabPrefs.openScopeMode = mode
         }
     }
 

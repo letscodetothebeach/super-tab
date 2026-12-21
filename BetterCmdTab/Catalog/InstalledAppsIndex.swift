@@ -41,14 +41,22 @@ final class InstalledAppsIndex {
 
     private init() {}
 
+    /// Called on the main actor after each rebuild, so an open search can pick up the new list.
+    var onRebuilt: (() -> Void)?
+
+    /// Super Tab: build at launch so the first search already has every app (SEA-003).
+    func warmUp() { ensureFresh() }
+
     /// Kick a background rebuild if the cache is empty or stale. Cheap to call
     /// repeatedly (e.g. each time search is entered).
     func ensureFresh() {
         if building { return }
         if let lastBuilt, Date().timeIntervalSince(lastBuilt) < staleness, !apps.isEmpty { return }
         building = true
+        // Dock apps installed outside the scanned folders still count as installed (SEA-002).
+        let dockURLs = CatalogFilter.dockBundleIDs().compactMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }
         DispatchQueue.global(qos: .utility).async { [weak self] in
-            let scanned = Self.scan()
+            let scanned = Self.scan(extraAppURLs: dockURLs)
             let urlsByName = Self.urlsByName(scanned, home: NSHomeDirectory())
             DispatchQueue.main.async {
                 guard let self else { return }
@@ -56,6 +64,7 @@ final class InstalledAppsIndex {
                 self.urlsByName = urlsByName
                 self.building = false
                 self.lastBuilt = Date()
+                self.onRebuilt?()
             }
         }
     }
@@ -98,7 +107,7 @@ final class InstalledAppsIndex {
     /// Enumerate `.app` bundles in the standard locations. One level deep per
     /// directory (plus the Utilities subfolders listed) — enough to cover
     /// virtually every user-facing app without an expensive deep crawl.
-    nonisolated static func scan() -> [InstalledApp] {
+    nonisolated static func scan(extraAppURLs: [URL] = []) -> [InstalledApp] {
         let searchDirectories = [
             "/Applications",
             "/Applications/Utilities",
@@ -115,11 +124,25 @@ final class InstalledAppsIndex {
         // ~150 transient bundles created during a scan stay resident until
         // the enclosing runloop drains — a >5MB hump while the index builds.
         // Drain per-directory so memory is reclaimed as we go.
-        for dir in searchDirectories {
+        // Super Tab: one level of /Applications subfolders too (Adobe, Microsoft, …).
+        var directories = searchDirectories
+        for top in ["/Applications", NSHomeDirectory() + "/Applications"] {
+            for entry in (try? fm.contentsOfDirectory(atPath: top)) ?? [] where !entry.hasSuffix(".app") && !entry.hasPrefix(".") {
+                var isDir: ObjCBool = false
+                let path = top + "/" + entry
+                if fm.fileExists(atPath: path, isDirectory: &isDir), isDir.boolValue, path != "/Applications/Utilities" {
+                    directories.append(path)
+                }
+            }
+        }
+        var candidates: [[URL]] = directories.map { dir in
+            ((try? fm.contentsOfDirectory(atPath: dir)) ?? []).filter { $0.hasSuffix(".app") }
+                .map { URL(fileURLWithPath: dir).appendingPathComponent($0) }
+        }
+        candidates.append(extraAppURLs)
+        for urls in candidates {
             autoreleasepool {
-                guard let entries = try? fm.contentsOfDirectory(atPath: dir) else { return }
-                for entry in entries where entry.hasSuffix(".app") {
-                    let url = URL(fileURLWithPath: dir).appendingPathComponent(entry)
+                for url in urls {
                     guard let bundle = Bundle(url: url),
                           let bundleID = bundle.bundleIdentifier,
                           !seenBundleIDs.contains(bundleID) else { continue }
