@@ -59,6 +59,8 @@ final class SwitcherView: NSView {
     /// Backdrop pair layered under the content on Liquid Glass: a light frost, then a dim.
     private let haze = NSVisualEffectView()
     private let dim = BackdropDimView()
+    /// The `.apple` style's light blur; nil where Core Animation has no backdrop layer.
+    private let blur = BackdropBlurView.make(radius: 1, saturation: 1.6)
     private let listContainer = NSView()
     private let searchBar = SwitcherSearchBarView()
     private let tabStrip = TabStripView()
@@ -101,16 +103,44 @@ final class SwitcherView: NSView {
         self.init(frame: frameRect, allowsWindowCapture: true)
     }
 
-    /// Super Tab: dress the macOS 26 glass per `SuperTabPrefs.glassStyle`. Cheap enough to run
+    /// Super Tab: dress the macOS 26 panel per `SuperTabPrefs.glassStyle`. Cheap enough to run
     /// on every reveal, so a change in Settings shows on the next ⌥Tab.
+    ///
+    /// `.apple` copies the system ⌘Tab panel, measured against captures of it over the same
+    /// desktop (macOS 26/27, light): a light 1 pt blur of the backdrop, colour lifted ×1.6,
+    /// under a 29 % veil of 69 % grey and no drop shadow. Text behind stays faintly legible,
+    /// white reads 232/255, dark stays dark. `NSGlassEffectView` cannot get there — both of
+    /// its public styles frost a panel this size into a near-white slab (white → 243–246,
+    /// edge detail < 1 % kept, against ~27 % in ⌘Tab) — so in this style the glass is
+    /// hidden and the content is hosted straight on this view, over `blur` and the veil.
+    /// One backdrop sampler, against glass + haze for `.clearHaze`.
     func applyGlassStyle() {
         guard #available(macOS 26.0, *), let glass = glassBackdrop as? NSGlassEffectView else { return }
-        let apple = SuperTabPrefs.glassStyle == .apple
-        let style: NSGlassEffectView.Style = apple ? .regular : .clear
-        if glass.style != style { glass.style = style }
-        haze.isHidden = apple
-        dim.isHidden = apple
+        let likeCmdTab = SuperTabPrefs.glassStyle == .apple
+        if likeCmdTab, glass.contentView === contentContainer {
+            glass.contentView = nil
+            addSubview(contentContainer, positioned: .above, relativeTo: glass)
+            needsLayout = true
+        } else if !likeCmdTab, glass.contentView !== contentContainer {
+            contentContainer.removeFromSuperview()
+            glass.contentView = contentContainer
+            needsLayout = true
+        }
+        glass.isHidden = likeCmdTab
+        if glass.style != .clear { glass.style = .clear }
+        let nativeBlur = likeCmdTab && blur != nil
+        blur?.isHidden = !nativeBlur
+        // Without Core Animation's backdrop layer, `.apple` falls back to the HUD frost
+        // cross-faded with the sharp backdrop: the closest public material measured
+        // (edge detail right, text reads ghosted rather than blurred).
+        haze.isHidden = nativeBlur
+        haze.alphaValue = likeCmdTab ? Self.cmdTabFallbackHazeAlpha : 0.85
+        dim.tone = likeCmdTab ? .cmdTabVeil : .dim
+        window?.hasShadow = !likeCmdTab
     }
+
+    /// `.apple` without `BackdropBlurView`: HUD frost alpha that best matched ⌘Tab's edge detail.
+    private static let cmdTabFallbackHazeAlpha: CGFloat = 0.65
 
     init(frame frameRect: NSRect, allowsWindowCapture: Bool, showsHoverActions: Bool = true) {
         self.allowsWindowCapture = allowsWindowCapture
@@ -162,11 +192,13 @@ final class SwitcherView: NSView {
             // idle 6 %, glass alone 25 %, glass + haze 29 %. Clear glass is
             // itself ~3 points cheaper than the frosted style it replaced (27 %), so the
             // pair lands ~2 points above what shipped — for as long as the panel shows.
+            // `.apple` swaps the pair for `blur` + a grey veil and hides the glass, so it
+            // runs one sampler (see `applyGlassStyle`).
             haze.material = .hudWindow
             haze.blendingMode = .behindWindow
             haze.state = .active   // the panel never becomes key, so don't dim with focus
             haze.alphaValue = 0.85
-            for backdrop in [haze, dim] {
+            for backdrop in ([blur, haze, dim] as [NSView?]).compactMap({ $0 }) {
                 backdrop.frame = contentContainer.bounds
                 backdrop.autoresizingMask = [.width, .height]
                 backdrop.wantsLayer = true
@@ -477,6 +509,7 @@ final class SwitcherView: NSView {
             glass.cornerRadius = radius + glassEdgeBleed
             haze.layer?.cornerRadius = radius
             dim.layer?.cornerRadius = radius
+            blur?.layer?.cornerRadius = radius
         } else {
             glassBackdrop.layer?.cornerRadius = radius
         }
@@ -877,6 +910,12 @@ final class SwitcherView: NSView {
         return size
     }
 
+    /// The panel's shadow follows the glass style (`.apple` has none, like ⌘Tab).
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window != nil { applyGlassStyle() }
+    }
+
     override func layout() {
         super.layout()
         let info = computeLayout()
@@ -884,10 +923,17 @@ final class SwitcherView: NSView {
 
         let contentSize = NSSize(width: bounds.width, height: bounds.height)
         // Offset by the bleed so the content stays put while the glass around it grows.
+        // Hosted on this view rather than in the glass (`.apple`), it sits at the origin.
+        let inset = contentContainer.superview === self ? 0 : glassEdgeBleed
         contentContainer.frame = NSRect(
-            origin: NSPoint(x: glassEdgeBleed, y: glassEdgeBleed),
+            origin: NSPoint(x: inset, y: inset),
             size: contentSize
         )
+        // Pinned here, not by autoresizing: hosted straight on this view the container
+        // starts at zero size, and its zero-size children never grow out of it.
+        for backdrop in ([blur, haze, dim, rim] as [NSView?]).compactMap({ $0 }) where backdrop.superview === contentContainer {
+            backdrop.frame = contentContainer.bounds
+        }
 
         let outer = metrics.outerPadding
         if barVisible {
@@ -1516,11 +1562,25 @@ final class SwitcherView: NSView {
     }
 }
 
-/// Veil under the clear glass, dark on dark and light on light. A fixed black would
+/// Veil under the content, dark on dark and light on light. A fixed black would
 /// darken the backdrop behind the near-black labels of a light panel and cost the
 /// contrast it is there to buy — and a `CGColor` set once never re-resolves when the
 /// system theme (or the panel-appearance preference) flips under a live view.
 private final class BackdropDimView: NSView {
+    enum Tone {
+        /// Under the clear glass and its frost (`.clearHaze`).
+        case dim
+        /// Over `BackdropBlurView` (`.apple`). Light: the ⌘Tab panel measures as
+        /// `0.71 × backdrop + 51` per channel, i.e. 29 % of 69 % grey. Dark: not measured
+        /// against ⌘Tab; a deep grey veil that keeps dark backdrops dark and pulls light
+        /// ones down far enough for white labels.
+        case cmdTabVeil
+    }
+
+    var tone: Tone = .dim {
+        didSet { if tone != oldValue { updateAppearance() } }
+    }
+
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
         updateAppearance()
@@ -1533,7 +1593,60 @@ private final class BackdropDimView: NSView {
 
     private func updateAppearance() {
         let dark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-        layer?.backgroundColor = (dark ? NSColor.black : NSColor.white).withAlphaComponent(0.2).cgColor
+        let color: NSColor
+        switch tone {
+        case .dim: color = (dark ? NSColor.black : NSColor.white).withAlphaComponent(0.2)
+        case .cmdTabVeil: color = dark ? NSColor(white: 0.12, alpha: 0.5) : NSColor(white: 0.69, alpha: 0.29)
+        }
+        layer?.backgroundColor = color.cgColor
+    }
+}
+
+/// A light Gaussian blur of whatever is behind the window, for the `.apple` style.
+/// Neither `NSVisualEffectView` (fixed heavy blur) nor `NSGlassEffectView` (frosts a
+/// panel this size) can blur lightly, so this hosts Core Animation's own backdrop layer
+/// — the one both of them are built on — looked up by name. Every private piece is
+/// checked before use: if any is missing, `make` returns nil and the caller falls back
+/// to public materials instead of crashing.
+private final class BackdropBlurView: NSView {
+    private let backdrop: CALayer
+
+    static func make(radius: CGFloat, saturation: CGFloat) -> BackdropBlurView? {
+        guard let layerClass = NSClassFromString("CABackdropLayer") as? CALayer.Type,
+              let filterClass = NSClassFromString("CAFilter") as? NSObject.Type,
+              filterClass.responds(to: NSSelectorFromString("filterWithType:")) else { return nil }
+        func filter(_ type: String) -> NSObject? {
+            filterClass.perform(NSSelectorFromString("filterWithType:"), with: type)?
+                .takeUnretainedValue() as? NSObject
+        }
+        guard let blur = filter("gaussianBlur"), let saturate = filter("colorSaturate") else { return nil }
+        let backdrop = layerClass.init()
+        guard backdrop.responds(to: NSSelectorFromString("setWindowServerAware:")) else { return nil }
+        backdrop.setValue(true, forKey: "windowServerAware")
+        blur.setValue(radius, forKey: "inputRadius")
+        blur.setValue(true, forKey: "inputNormalizeEdges")
+        saturate.setValue(saturation, forKey: "inputAmount")
+        backdrop.filters = [blur, saturate]
+        return BackdropBlurView(backdrop: backdrop)
+    }
+
+    private init(backdrop: CALayer) {
+        self.backdrop = backdrop
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.addSublayer(backdrop)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) not implemented") }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func layout() {
+        super.layout()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        backdrop.frame = bounds
+        CATransaction.commit()
     }
 }
 

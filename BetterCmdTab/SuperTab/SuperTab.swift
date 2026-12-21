@@ -44,14 +44,15 @@ enum PanelScope: String, CaseIterable, Sendable {
 /// safe from any thread; the settings pane writes them directly.
 /// How the switcher panel's glass is dressed on macOS 26.
 enum PanelGlassStyle: String, CaseIterable {
-    /// Regular Liquid Glass with nothing over it, as the system ⌘Tab switcher draws it.
+    /// The system ⌘Tab panel's material, measured from captures of it: a light blur under
+    /// a thin grey veil, no shadow (see `SwitcherView.applyGlassStyle`).
     case apple
     /// Upstream BetterCmdTab: clear glass under a HUD frost and a dim, darker and calmer on busy wallpapers.
     case clearHaze
 
     var displayName: String {
         switch self {
-        case .apple: return String(localized: "Liquid Glass (like ⌘Tab)")
+        case .apple: return String(localized: "Like ⌘Tab")
         case .clearHaze: return String(localized: "Clear glass + frost")
         }
     }
