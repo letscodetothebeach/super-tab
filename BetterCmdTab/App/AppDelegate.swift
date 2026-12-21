@@ -75,6 +75,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // GitHubUpdater.shared, whose init traps if bootstrap has not run (#89).
         // The pinned Ed25519 public key is the trust anchor for the signed
         // repo-identity manifest (see BetterUpdater README).
+        // Super Tab: builds ship through the internal release server, not GitHub
+        // releases, so the in-app updater stays on Manual until it has its own
+        // signed feed. A user can still turn it on in About.
+        UserDefaults.standard.register(defaults: ["GitHubUpdater.checkInterval": "manual"])
         BetterUpdater.bootstrap(configuration: .init(
             owner: "letscodetothebeach",
             repo: "super-tab",

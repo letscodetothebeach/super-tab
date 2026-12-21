@@ -1,0 +1,13 @@
+Super Tab test build
+
+This build is signed ad hoc, not by Apple's Developer ID, so the first time
+macOS may say it "cannot be opened" or "could not verify" it. Allow it once:
+
+  - Open it, let macOS refuse, then go to System Settings > Privacy & Security,
+    scroll to Security and click "Open Anyway" next to Super Tab.
+  - Or in Terminal:
+      xattr -dr com.apple.quarantine "/Applications/Super Tab.app"
+
+Then grant Accessibility when Super Tab asks (System Settings > Privacy &
+Security > Accessibility). Hold Option and tap Tab to switch apps; type to
+search; Up and Down change between This Space, All Apps and Dock.
