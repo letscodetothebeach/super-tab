@@ -2351,6 +2351,34 @@ final class SwitcherController: SwitcherViewDelegate {
                 }
                 return
             }
+            if command == "hideothers" {
+                for w in NSApp.windows where w !== self.panel && w.isVisible { w.orderOut(nil) }
+                return
+            }
+            if command.hasPrefix("glass:") {
+                SuperTabPrefs.glassStyle = PanelGlassStyle(rawValue: String(command.dropFirst(6))) ?? .apple
+                eachSwitcher { $0.applyGlassStyle() }
+                return
+            }
+            if command.hasPrefix("snapreal:") {
+                // The window server's own composite, so Liquid Glass shows (cacheDisplay cannot draw it).
+                let path = String(command.dropFirst(9))
+                let margin: CGFloat = 60
+                let frame = panel.frame.insetBy(dx: -margin, dy: -margin)
+                guard let screen = NSScreen.screens.first else { return }
+                let rect = CGRect(x: frame.minX, y: screen.frame.maxY - frame.maxY, width: frame.width, height: frame.height)
+                typealias Capture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+                guard let sym = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage") else { return }
+                let capture = unsafeBitCast(sym, to: Capture.self)
+                // optionOnScreenBelowWindow | optionIncludingWindow (1 << 2 | 1 << 3), bestResolution (1 << 3)
+                guard let image = capture(rect, (1 << 2) | (1 << 3), UInt32(panel.windowNumber), 1 << 3)?.takeRetainedValue() else {
+                    Log.ui.warning("snapreal: capture failed")
+                    return
+                }
+                let rep = NSBitmapImageRep(cgImage: image)
+                try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+                return
+            }
             if command.hasPrefix("snap:") {
                 superTabSnapshot(to: String(command.dropFirst(5)))
                 return
@@ -3858,6 +3886,7 @@ final class SwitcherController: SwitcherViewDelegate {
         currentMetrics = makeMetrics()
         eachSwitcher {
             $0.setScopeLabel(panelScope.displayName)
+            $0.applyGlassStyle()
             $0.configure(rows: rows, labels: displayLabels, selectedIndex: index, metrics: currentMetrics, effective: effective, highlightPrefix: letterBuffer)
         }
         relistWindowShelf()

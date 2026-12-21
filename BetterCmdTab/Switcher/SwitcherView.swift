@@ -89,6 +89,17 @@ final class SwitcherView: NSView {
         self.init(frame: frameRect, allowsWindowCapture: true)
     }
 
+    /// Super Tab: dress the macOS 26 glass per `SuperTabPrefs.glassStyle`. Cheap enough to run
+    /// on every reveal, so a change in Settings shows on the next ⌥Tab.
+    func applyGlassStyle() {
+        guard #available(macOS 26.0, *), let glass = glassBackdrop as? NSGlassEffectView else { return }
+        let apple = SuperTabPrefs.glassStyle == .apple
+        let style: NSGlassEffectView.Style = apple ? .regular : .clear
+        if glass.style != style { glass.style = style }
+        haze.isHidden = apple
+        dim.isHidden = apple
+    }
+
     init(frame frameRect: NSRect, allowsWindowCapture: Bool, showsHoverActions: Bool = true) {
         self.allowsWindowCapture = allowsWindowCapture
         self.showsHoverActions = showsHoverActions
@@ -152,6 +163,7 @@ final class SwitcherView: NSView {
                 backdrop.layer?.masksToBounds = true
                 contentContainer.addSubview(backdrop)
             }
+            applyGlassStyle()
         } else {
             glassBackdrop.addSubview(contentContainer)
         }

@@ -38,11 +38,33 @@ enum PanelScope: String, CaseIterable, Sendable {
 
 /// Super Tab preferences. Plain `UserDefaults` reads, so they are cheap and
 /// safe from any thread; the settings pane writes them directly.
+/// How the switcher panel's glass is dressed on macOS 26.
+enum PanelGlassStyle: String, CaseIterable {
+    /// Regular Liquid Glass with nothing over it, as the system ⌘Tab switcher draws it.
+    case apple
+    /// Upstream BetterCmdTab: clear glass under a HUD frost and a dim, darker and calmer on busy wallpapers.
+    case clearHaze
+
+    var displayName: String {
+        switch self {
+        case .apple: return String(localized: "Liquid Glass (like ⌘Tab)")
+        case .clearHaze: return String(localized: "Clear glass + frost")
+        }
+    }
+}
+
 enum SuperTabPrefs {
     enum Keys {
         static let arrowKeysCycleScope = "SuperTab.arrowKeysCycleScope"
         static let defaultPanelScope = "SuperTab.defaultPanelScope"
         static let motionDurationMs = "SuperTab.motionDurationMs"
+        static let glassStyle = "SuperTab.glassStyle"
+    }
+
+    /// The panel's Liquid Glass look on macOS 26 (earlier systems keep the HUD blur).
+    static var glassStyle: PanelGlassStyle {
+        get { UserDefaults.standard.string(forKey: Keys.glassStyle).flatMap(PanelGlassStyle.init(rawValue:)) ?? .apple }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: Keys.glassStyle) }
     }
 
     static let defaultMotionDurationMs = 160

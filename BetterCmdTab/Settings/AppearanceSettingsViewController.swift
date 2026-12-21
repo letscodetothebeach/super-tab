@@ -47,6 +47,7 @@ final class AppearanceSettingsViewController: SettingsTabViewController {
     private let motionValueField = NSTextField()
     private let scopeArrowsSwitch = NSSwitch()
     private let defaultScopePopup = NSPopUpButton()
+    private let glassStylePopup = NSPopUpButton()
     private let fadeInValueField = NSTextField()
     private let fadeOutSlider = NSSlider()
     private let fadeOutValueField = NSTextField()
@@ -709,6 +710,19 @@ final class AppearanceSettingsViewController: SettingsTabViewController {
 
     private func addSuperTabSection() {
         let section = addSection(title: String(localized: "Super Tab"))
+        glassStylePopup.controlSize = .small
+        glassStylePopup.removeAllItems()
+        for style in PanelGlassStyle.allCases {
+            glassStylePopup.addItem(withTitle: style.displayName)
+            glassStylePopup.lastItem?.representedObject = style.rawValue
+        }
+        glassStylePopup.selectItem(at: PanelGlassStyle.allCases.firstIndex(of: SuperTabPrefs.glassStyle) ?? 0)
+        glassStylePopup.target = self
+        glassStylePopup.action = #selector(glassStyleChanged(_:))
+        addRow(to: section, title: String(localized: "Glass"),
+               subtitle: String(localized: "Liquid Glass as the system ⌘Tab draws it, or clear glass under a frost (macOS 26)."),
+               accessory: glassStylePopup)
+
         let motionTitle = String(localized: "Motion speed")
         let motionStack = makeValueSlider(motionSlider, field: motionValueField,
                                           range: SuperTabPrefs.motionDurationRange, unit: "ms",
@@ -756,6 +770,12 @@ final class AppearanceSettingsViewController: SettingsTabViewController {
 
     @objc private func scopeArrowsChanged(_ sender: NSSwitch) {
         SuperTabPrefs.arrowKeysCycleScope = sender.state == .on
+    }
+
+    @objc private func glassStyleChanged(_ sender: NSPopUpButton) {
+        if let raw = sender.selectedItem?.representedObject as? String, let style = PanelGlassStyle(rawValue: raw) {
+            SuperTabPrefs.glassStyle = style
+        }
     }
 
     @objc private func defaultScopeChanged(_ sender: NSPopUpButton) {
