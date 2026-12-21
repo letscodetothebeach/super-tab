@@ -31,6 +31,7 @@ extension Preferences {
         if showWindowTitleLabel { showWindowTitleLabel = false }      // the app name only, never a window title
         if !showApplicationNames { showApplicationNames = true }
         if showWindowStatusIcons { showWindowStatusIcons = false }
+        if spaceScope != .allSpaces { spaceScope = .allSpaces }      // the panel's own scopes do the filtering
         if sortOrder != .mru { sortOrder = .mru }
         if initialSelection != .nextApp { initialSelection = .nextApp }
 

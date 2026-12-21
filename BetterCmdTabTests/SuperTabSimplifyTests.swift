@@ -57,6 +57,21 @@ struct SuperTabSimplifyTests {
         #expect(OpenScopeMode.allCases.count == 4)
     }
 
+    @Test("A fixed 0.1.x opening scope survives the upgrade; ↑/↓ always change scope (review findings 3, 6)")
+    func upgradeScope() {
+        let d = UserDefaults.standard
+        let keys = [SuperTabPrefs.Keys.openScopeMode, SuperTabPrefs.Keys.defaultPanelScope, SuperTabPrefs.Keys.arrowKeysCycleScope]
+        let saved = keys.map { d.object(forKey: $0) }
+        defer { for (k, v) in zip(keys, saved) { d.set(v, forKey: k) } }
+        d.removeObject(forKey: SuperTabPrefs.Keys.openScopeMode)
+        d.set(PanelScope.dock.rawValue, forKey: SuperTabPrefs.Keys.defaultPanelScope)
+        #expect(SuperTabPrefs.openScopeMode == .fixed(.dock))
+        d.set(PanelScope.allApps.rawValue, forKey: SuperTabPrefs.Keys.defaultPanelScope)
+        #expect(SuperTabPrefs.openScopeMode == .remember)
+        d.set(false, forKey: SuperTabPrefs.Keys.arrowKeysCycleScope)
+        #expect(SuperTabPrefs.arrowKeysCycleScope)
+    }
+
     // MARK: Switching (SWI) and upgrade (SET)
 
     @Test("Old 0.1.2 settings are forced back to apps only (CASE-SW-07, CASE-SW-08, CASE-SW-03, CASE-ST-04)")

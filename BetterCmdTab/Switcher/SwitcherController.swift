@@ -2467,6 +2467,15 @@ final class SwitcherController: SwitcherViewDelegate {
         rebuildRowsForPanelScope(showScopeBar: true)
     }
 
+    /// Running apps outside the current scope, so a search finds the same apps
+    /// in every scope; only the order differs (REQ-SE-03).
+    private func outOfScopeRunningRows() -> [SwitcherRow] {
+        guard panelScope != .allApps else { return [] }
+        let inScope = Set(baseRows.compactMap(\.bundleIdentifier))
+        return applyApplicationsOnly(filterQuitting(cache.rows(orderedBy: mru.order, filter: scopeBaseConfig)))
+            .filter { row in row.bundleIdentifier.map { !inScope.contains($0) } ?? false }
+    }
+
     /// The strip is shown for the app switcher only (not a scoped shortcut).
     private var panelScopeStrip: (names: [String], current: Int)? {
         guard case .switchApps = activeTarget, activeScope == nil else { return nil }
@@ -2475,7 +2484,7 @@ final class SwitcherController: SwitcherViewDelegate {
 
     /// Rebuild the visible rows for `panelScope`, adding launch tiles for Dock
     /// apps that are not running when the scope is Dock.
-    private func rebuildRowsForPanelScope(showScopeBar: Bool) {
+    private func rebuildRowsForPanelScope(showScopeBar: Bool, keepSelection: Bool = false) {
         guard phase == .visible else { return }
         var next = filterQuitting(cache.rows(orderedBy: mru.order, filter: activeFilterConfig))
         if let scope = activeScope { next = scopeFiltered(next, scope: scope) }
@@ -2488,9 +2497,16 @@ final class SwitcherController: SwitcherViewDelegate {
                 dockBundleIDs: ids, bundleID: { $0.bundleIdentifier }, pid: { $0.pid })
         }
         baseRows = built
+        let anchor: pid_t? = keepSelection && rows.indices.contains(index) ? rows[index].pid : nil
         let strip = panelScopeStrip
         eachSwitcher { $0.setScopes(strip?.names, current: strip?.current ?? 0) }
-        refreshDisplay(resetSelectionToTop: true)
+        if keepSelection {
+            // Opening in the Dock scope: keep the app the reveal chose (the one used
+            // before the current app), not the first Dock tile (REQ-SW-01).
+            refreshDisplay(anchorPid: anchor)
+        } else {
+            refreshDisplay(resetSelectionToTop: true)
+        }
     }
 
     /// Open the switcher already filtered to `scope` (#3). Driven by a user
@@ -3907,7 +3923,7 @@ final class SwitcherController: SwitcherViewDelegate {
         cache.setPanelVisible(true)
         dockBadgeObserver.start(enabled: readsDock)
         // Super Tab: a Dock default scope also needs its launch tiles.
-        if panelScope == .dock { rebuildRowsForPanelScope(showScopeBar: false) }
+        if panelScope == .dock { rebuildRowsForPanelScope(showScopeBar: false, keepSelection: true) }
         // Inline browser-tab mode: start scanning the visible browser windows'
         // tabs now so the rows expand as soon as Apple Events answers. Self-
         // guards on the pref; a no-op on the cold (placeholder) branch since
@@ -6707,12 +6723,20 @@ final class SwitcherController: SwitcherViewDelegate {
                 newRows.append(srcRows[i])
                 newLabels.append(useExpanded ? "" : sourceLabels[i])
             }
+            // Running apps outside the scope come next, uncapped, like in All Apps.
+            let outside = outOfScopeRunningRows()
+            for i in SuperTabSearch.rankedMatches(preparedQuery: preparedQuery, foldedAppNames: outside.map { FuzzyMatch.fold($0.appName) }) {
+                newRows.append(outside[i])
+                newLabels.append("")
+            }
             // Launcher: append matching apps that aren't running yet so the user
             // can launch them from the same search. Labels are inert in search
             // mode (the view hides them), so empty strings keep the arrays
             // aligned without affecting display.
             if Preferences.shared.searchIncludesLaunchableApps {
                 var runningBundleIDs = Set(baseRows.compactMap { $0.bundleIdentifier })
+                // Every running app, whatever the scope: only not-running apps are launch tiles.
+                runningBundleIDs.formUnion(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
                 // The excluded current app (#190) has no row but still runs.
                 if let excludedID = activeFilterConfig?.excludedBundleID {
                     runningBundleIDs.insert(excludedID)

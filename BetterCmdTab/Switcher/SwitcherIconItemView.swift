@@ -466,6 +466,10 @@ final class SwitcherIconItemView: NSView, SwitcherItemViewProtocol {
 
     private func applySelection() {
         selectionBackdrop.isHidden = !isSelected
+        // Super Tab: like ⌘Tab, only the selected tile shows its name (LOO-003).
+        // Faded, not hidden, so the tile keeps its height and nothing shifts.
+        titleLabel.alphaValue = isSelected ? 1 : 0
+        nameLabel.alphaValue = isSelected ? 1 : 0
         nameLabel.textColor = isSelected ? .labelColor : .secondaryLabelColor
         // Bolding the selected name is optional (#72) — off keeps a steady weight
         // so the label doesn't grow/shrink as selection moves; it still brightens.

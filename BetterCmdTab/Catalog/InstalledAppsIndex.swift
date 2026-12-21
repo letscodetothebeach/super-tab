@@ -54,8 +54,9 @@ final class InstalledAppsIndex {
         if let lastBuilt, Date().timeIntervalSince(lastBuilt) < staleness, !apps.isEmpty { return }
         building = true
         // Dock apps installed outside the scanned folders still count as installed (SEA-002).
-        let dockURLs = CatalogFilter.dockBundleIDs().compactMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }
+        // Off the main thread: this runs on a ⌥Tab press, before the reveal.
         DispatchQueue.global(qos: .utility).async { [weak self] in
+            let dockURLs = CatalogFilter.dockBundleIDs().compactMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }
             let scanned = Self.scan(extraAppURLs: dockURLs)
             let urlsByName = Self.urlsByName(scanned, home: NSHomeDirectory())
             DispatchQueue.main.async {

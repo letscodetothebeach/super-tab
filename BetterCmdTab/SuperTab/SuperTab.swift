@@ -102,13 +102,22 @@ enum SuperTabPrefs {
 
     /// ↑/↓ change the scope instead of moving the selection (grid and preview layouts).
     static var arrowKeysCycleScope: Bool {
-        get { UserDefaults.standard.object(forKey: Keys.arrowKeysCycleScope) as? Bool ?? true }
+        // Always on: ↑/↓ change the scope, there is no other use for them (REQ-SC-02).
+        get { true }
         set { UserDefaults.standard.set(newValue, forKey: Keys.arrowKeysCycleScope) }
     }
 
     /// Which scope the switcher opens on: the last one used, or a fixed one.
     static var openScopeMode: OpenScopeMode {
-        get { UserDefaults.standard.string(forKey: Keys.openScopeMode).flatMap(OpenScopeMode.init(rawValue:)) ?? .remember }
+        get {
+            let d = UserDefaults.standard
+            if let mode = d.string(forKey: Keys.openScopeMode).flatMap(OpenScopeMode.init(rawValue:)) { return mode }
+            // 0.1.x "Open on" chose a fixed scope; keep a non-default choice.
+            if let old = d.string(forKey: Keys.defaultPanelScope).flatMap(PanelScope.init(rawValue:)), old != .allApps {
+                return .fixed(old)
+            }
+            return .remember
+        }
         set { UserDefaults.standard.set(newValue.rawValue, forKey: Keys.openScopeMode) }
     }
 
