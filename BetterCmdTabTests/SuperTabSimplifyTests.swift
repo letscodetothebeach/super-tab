@@ -8,6 +8,17 @@ import BetterShortcuts
 @MainActor
 @Suite("Super Tab simplify", .serialized)
 struct SuperTabSimplifyTests {
+    // MARK: Space pins (0.2.6)
+
+    @Test("Space pins while nothing is typed; inside a query it is a space (CASE-SW-16)")
+    func spacePins() {
+        #expect(SuperTabKeys.spacePins(" ", query: ""))
+        #expect(SuperTabKeys.spacePins("\u{00A0}", query: ""))   // ⌥Space
+        #expect(!SuperTabKeys.spacePins(" ", query: "visual"))
+        #expect(!SuperTabKeys.spacePins("v", query: ""))
+        #expect(SuperTabKeys.parksOnRelease(.pinPanel))
+    }
+
     // MARK: Pinned key hints (0.2.5)
 
     @Test("A pinned panel shows esc in its corner; unpinned shows no key hints (CASE-SW-15)")

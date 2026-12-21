@@ -38,6 +38,8 @@ final class HotkeyTap: @unchecked Sendable {
         case restoreWindowFrame
         case releaseCmd
         case commit
+        /// Super Tab: Space while the panel is open pins it (REQ-SW-15).
+        case pinPanel
         case escape
         /// A click landed outside the open switcher panel. Dismiss without
         /// committing, leaving the current window focused (the tap swallows the
@@ -1572,8 +1574,11 @@ final class HotkeyTap: @unchecked Sendable {
                     case Self.downArrow:
                         deliver(optionHeld ? .moveWindowDown : .nextRow)
                         return nil
-                    case Self.returnKey, Self.keypadEnterKey, Self.spaceKey:
+                    case Self.returnKey, Self.keypadEnterKey:
                         deliver(.commit); return nil
+                    case Self.spaceKey:
+                        // Super Tab: Space pins the panel instead of opening the chosen app.
+                        deliver(.pinPanel); return nil
                     case Self.escKey:
                         deliver(.escape); return nil
                     case special.search:

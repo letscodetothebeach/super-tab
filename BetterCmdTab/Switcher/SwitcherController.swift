@@ -2335,6 +2335,7 @@ final class SwitcherController: SwitcherViewDelegate {
         case "left": handle(.spatialLeft)
         case "right": handle(.spatialRight)
         case "escape": handle(.escape)
+        case "space": handle(.pinPanel)
         case "close": cancel()
         default:
             if command.hasPrefix("settings") {
@@ -2992,6 +2993,8 @@ final class SwitcherController: SwitcherViewDelegate {
             toggleSearch()
         case .searchInput(let ch):
             handleSearchInput(ch)
+        case .pinPanel:
+            pinPanel()
         case .searchBackspace:
             handleSearchBackspace()
         case .closeWindow:
@@ -7041,6 +7044,7 @@ final class SwitcherController: SwitcherViewDelegate {
 
     private func handleSearchInput(_ ch: Character) {
         guard searchActive else { return }
+        if SuperTabKeys.spacePins(ch, query: searchQuery) { pinPanel(); return }
         searchQuery.append(ch)
         refreshDisplay(resetSelectionToTop: true)
     }

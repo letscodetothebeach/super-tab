@@ -194,12 +194,19 @@ enum SuperTabSearch {
 
 /// Super Tab key rules for the open switcher.
 enum SuperTabKeys {
+    /// Space pins the panel while nothing is typed yet; inside a query it is a space,
+    /// so "Visual Studio" can be found. With ⌥ held, Space types a no-break space (REQ-SW-15).
+    static func spacePins(_ ch: Character, query: String) -> Bool {
+        query.isEmpty && (ch == " " || ch == "\u{00A0}")
+    }
+
     /// Any key other than the trigger (⌥, ⇧, Tab) parks the panel: releasing ⌥
     /// no longer switches; Return, a click or Esc ends it.
     static func parksOnRelease(_ event: HotkeyTap.Event) -> Bool {
         switch event {
         case .nextRow, .prevRow, .spatialLeft, .spatialRight,
-             .searchInput, .searchInputKey, .searchBackspace, .letterInput, .letterInputKey, .toggleSearch:
+             .searchInput, .searchInputKey, .searchBackspace, .letterInput, .letterInputKey, .toggleSearch,
+             .pinPanel:
             return true
         default:
             return false
