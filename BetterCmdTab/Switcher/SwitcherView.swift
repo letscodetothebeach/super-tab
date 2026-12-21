@@ -63,6 +63,10 @@ final class SwitcherView: NSView {
     private let blur = BackdropBlurView.make(radius: 1, saturation: 1.6)
     private let listContainer = NSView()
     private let searchBar = SwitcherSearchBarView()
+    /// Super Tab: while the panel is pinned, ↩ on the chosen app and esc in the top-left
+    /// corner say how to open it and how to close the panel (REQ-SW-14). Hints, not controls.
+    private let enterCap = PinnedKeyCapView(symbol: "return", text: nil, label: "Return")
+    private let escCap = PinnedKeyCapView(symbol: nil, text: "esc", label: "Escape")
     private let tabStrip = TabStripView()
     /// Empty-state glyph + caption, shown centered when there are no rows
     /// (no open windows, or a search/scope that matched nothing — #31). Framed
@@ -234,6 +238,9 @@ final class SwitcherView: NSView {
         rim.frame = contentContainer.bounds
         rim.autoresizingMask = [.width, .height]
         contentContainer.addSubview(rim)
+        enterCap.isHidden = true
+        escCap.isHidden = true
+        contentContainer.addSubview(escCap)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) not implemented") }
@@ -715,6 +722,37 @@ final class SwitcherView: NSView {
         isPinned = pinned
         pinTimer?.invalidate(); pinTimer = nil
         searchBar.setPin(pinned ? .pinned : .idle)
+        placePinnedKeyCaps()
+    }
+
+    /// Which pinned key caps show, for tests: (↩ on the chosen app, esc in the corner).
+    var pinnedKeyCaps: (enter: Bool, esc: Bool) { (!enterCap.isHidden, !escCap.isHidden) }
+
+    /// Shows ↩ on the chosen tile and esc in the panel's top-left corner while pinned;
+    /// hides both otherwise. Placed on the tile's target frame, so a glide lands with it.
+    private func placePinnedKeyCaps(frames: [NSRect]? = nil) {
+        let frames = frames ?? computeLayout().frames
+        let showEnter = isPinned && frames.indices.contains(selectedIndex) && !rows.isEmpty
+        enterCap.isHidden = !showEnter
+        escCap.isHidden = !isPinned
+        if showEnter {
+            // Above the tiles: rebuilds add item views after it.
+            if listContainer.subviews.last !== enterCap { listContainer.addSubview(enterCap) }
+            let f = frames[selectedIndex]
+            let s = enterCap.capSize
+            let inset = round(9 * metrics.scale)
+            let y = metrics.layoutMode == .list ? round(f.midY - s.height / 2) : f.maxY - inset - s.height
+            enterCap.frame = NSRect(x: f.maxX - inset - s.width, y: y, width: s.width, height: s.height)
+        }
+        if isPinned {
+            let s = escCap.capSize
+            let outer = metrics.outerPadding
+            // Level with the search strip when it shows, else in the top-left corner.
+            let y = barVisible
+                ? round(bounds.height - outer - (metrics.searchBarHeight + s.height) / 2)
+                : bounds.height - outer - s.height
+            escCap.frame = NSRect(x: outer + metrics.highlightInset, y: y, width: s.width, height: s.height)
+        }
     }
 
     private func pointerRested() {
@@ -830,6 +868,7 @@ final class SwitcherView: NSView {
             itemViews[selectedIndex].isSelected = true
         }
         appliedSelectedIndex = selectedIndex
+        if isPinned { placePinnedKeyCaps() }
     }
 
     private func makeItemView() -> SwitcherItemViewProtocol {
@@ -992,6 +1031,7 @@ final class SwitcherView: NSView {
         }
 
         applyItemFrames(info.frames)
+        placePinnedKeyCaps(frames: info.frames)
     }
 
     /// Slides the whole row block from where it was drawn a moment ago to where
@@ -1660,6 +1700,67 @@ private final class BackdropBlurView: NSView {
 /// rather than as part of it. The chip grows with the query up to the width of
 /// the strip, but never shrinks below `chipMinWidth`.
 @MainActor
+/// Super Tab: a small key cap (↩ or esc) drawn like the strip's ↑↓ cap, shown while pinned.
+private final class PinnedKeyCapView: NSView {
+    private let image = NSImageView()
+    private let text = NSTextField(labelWithString: "")
+    private let hasText: Bool
+
+    init(symbol: String?, text value: String?, label: String) {
+        hasText = value != nil
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.cornerCurve = .continuous
+        layer?.cornerRadius = 4
+        layer?.borderWidth = 1
+        if let symbol {
+            image.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+            image.symbolConfiguration = .init(pointSize: 10, weight: .semibold)
+            image.contentTintColor = .secondaryLabelColor
+            image.imageScaling = .scaleProportionallyDown
+            addSubview(image)
+        }
+        if let value {
+            text.stringValue = value
+            text.font = .systemFont(ofSize: 10, weight: .semibold)
+            text.textColor = .secondaryLabelColor
+            text.alignment = .center
+            addSubview(text)
+        }
+        setAccessibilityElement(true)
+        setAccessibilityRole(.staticText)
+        setAccessibilityLabel(label)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) not implemented") }
+
+    var capSize: NSSize {
+        let h: CGFloat = 18
+        return NSSize(width: hasText ? ceil(text.intrinsicContentSize.width) + 10 : h + 6, height: h)
+    }
+
+    override func layout() {
+        super.layout()
+        image.frame = bounds.insetBy(dx: 3, dy: 3)
+        let t = text.intrinsicContentSize
+        text.frame = NSRect(x: 0, y: round((bounds.height - t.height) / 2), width: bounds.width, height: ceil(t.height))
+        updateAppearance()
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        updateAppearance()
+    }
+
+    private func updateAppearance() {
+        let dark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        let base = dark ? NSColor.white : NSColor.black
+        // A touch more solid than the ↑↓ cap: it sits on a tile or the bare glass, not the strip plate.
+        layer?.backgroundColor = (dark ? NSColor(white: 0.18, alpha: 0.7) : NSColor(white: 1, alpha: 0.7)).cgColor
+        layer?.borderColor = base.withAlphaComponent(dark ? 0.22 : 0.16).cgColor
+    }
+}
+
 private final class SwitcherSearchBarView: NSView {
     private let chip = NSView()
     private let icon = NSImageView()

@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Testing
 import BetterShortcuts
@@ -7,6 +8,19 @@ import BetterShortcuts
 @MainActor
 @Suite("Super Tab simplify", .serialized)
 struct SuperTabSimplifyTests {
+    // MARK: Pinned key hints (0.2.5)
+
+    @Test("A pinned panel shows esc in its corner; unpinned shows no key hints (CASE-SW-15)")
+    func pinnedKeyCaps() {
+        let view = SwitcherView(frame: NSRect(x: 0, y: 0, width: 400, height: 200))
+        #expect(view.pinnedKeyCaps == (false, false))
+        view.setPinned(true)
+        #expect(view.pinnedKeyCaps.esc)
+        #expect(!view.pinnedKeyCaps.enter)   // no rows, so no chosen app to mark
+        view.setPinned(false)
+        #expect(view.pinnedKeyCaps == (false, false))
+    }
+
     // MARK: Keys and identity (0.2.1)
 
     @Test("Any key but the trigger parks the panel; Tab and ⇧Tab do not (CASE-SW-11)")
