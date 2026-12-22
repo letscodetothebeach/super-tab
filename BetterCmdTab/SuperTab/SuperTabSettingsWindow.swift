@@ -14,6 +14,7 @@ final class SuperTabSettingsWindowController: NSWindowController, NSWindowDelega
     private let accessStatus = NSTextField(labelWithString: "")
     private let accessButton = NSButton(title: "", target: nil, action: nil)
     private let updatesSwitch = NSSwitch()
+    private let pinnedSwitch = NSSwitch()
     var onClose: (() -> Void)?
 
     private init() {
@@ -73,6 +74,11 @@ final class SuperTabSettingsWindowController: NSWindowController, NSWindowDelega
         loginSwitch.action = #selector(loginChanged)
         loginSwitch.setAccessibilityIdentifier("launchAtLogin")
 
+        pinnedSwitch.target = self
+        pinnedSwitch.action = #selector(pinnedChanged)
+        pinnedSwitch.setAccessibilityIdentifier("pinnedShortcut")
+        let pinnedText = NSTextField(labelWithString: String(localized: "⌥Space opens All Apps, pinned"))
+
         accessButton.title = String(localized: "Open System Settings")
         accessButton.target = self
         accessButton.action = #selector(openAccessibility)
@@ -104,6 +110,7 @@ final class SuperTabSettingsWindowController: NSWindowController, NSWindowDelega
 
         let rows: [(String, NSView)] = [
             (String(localized: "Shortcut"), row(recorder, reset)),
+            (String(localized: "Pinned panel"), row(pinnedSwitch, pinnedText)),
             (String(localized: "Animation speed"), row(speedSlider, speedValue)),
             (String(localized: "Open on"), scopePopup),
             (String(localized: "Open at login"), loginSwitch),
@@ -167,6 +174,7 @@ final class SuperTabSettingsWindowController: NSWindowController, NSWindowDelega
         scopePopup.selectItem(at: OpenScopeMode.allCases.firstIndex(of: SuperTabPrefs.openScopeMode) ?? 0)
         LaunchAtLogin.shared.refresh()
         loginSwitch.state = LaunchAtLogin.shared.isEnabled ? .on : .off
+        pinnedSwitch.state = SuperTabPrefs.pinnedShortcutEnabled ? .on : .off
         let trusted = AccessibilityCheck.isTrusted
         accessStatus.stringValue = trusted ? String(localized: "Granted") : String(localized: "Not granted")
         accessStatus.textColor = trusted ? .secondaryLabelColor : .systemRed
@@ -197,6 +205,10 @@ final class SuperTabSettingsWindowController: NSWindowController, NSWindowDelega
         if let raw = scopePopup.selectedItem?.representedObject as? String, let mode = OpenScopeMode(rawValue: raw) {
             SuperTabPrefs.openScopeMode = mode
         }
+    }
+
+    @objc private func pinnedChanged() {
+        SuperTabPrefs.pinnedShortcutEnabled = pinnedSwitch.state == .on
     }
 
     @objc private func loginChanged() {

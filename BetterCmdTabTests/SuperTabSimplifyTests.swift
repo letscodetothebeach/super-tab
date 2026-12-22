@@ -8,6 +8,25 @@ import BetterShortcuts
 @MainActor
 @Suite("Super Tab simplify", .serialized)
 struct SuperTabSimplifyTests {
+    // MARK: ⌥Space opens pinned (0.2.7)
+
+    @Test("⌥Space is the pinned chord only with ⌥ alone; the setting is on by default (CASE-SW-17)")
+    func pinnedChord() {
+        #expect(SuperTabKeys.isPinnedChord(.maskAlternate))
+        #expect(SuperTabKeys.isPinnedChord([.maskAlternate, .maskAlphaShift, .maskSecondaryFn]))
+        #expect(!SuperTabKeys.isPinnedChord([.maskAlternate, .maskCommand]))
+        #expect(!SuperTabKeys.isPinnedChord([.maskAlternate, .maskShift]))
+        #expect(!SuperTabKeys.isPinnedChord([]))
+        let key = SuperTabPrefs.Keys.pinnedShortcut
+        let saved = UserDefaults.standard.object(forKey: key)
+        defer { UserDefaults.standard.set(saved, forKey: key) }
+        UserDefaults.standard.removeObject(forKey: key)
+        #expect(SuperTabPrefs.pinnedShortcutEnabled)
+        SuperTabPrefs.pinnedShortcutEnabled = false
+        #expect(!SuperTabPrefs.pinnedShortcutEnabled)
+        #expect(SuperTabKeys.parksOnRelease(.openPinned))
+    }
+
     // MARK: Space pins (0.2.6)
 
     @Test("Space pins while nothing is typed; inside a query it is a space (CASE-SW-16)")

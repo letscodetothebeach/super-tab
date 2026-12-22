@@ -2336,6 +2336,7 @@ final class SwitcherController: SwitcherViewDelegate {
         case "right": handle(.spatialRight)
         case "escape": handle(.escape)
         case "space": handle(.pinPanel)
+        case "optspace": handle(.openPinned)
         case "close": cancel()
         default:
             if command.hasPrefix("settings") {
@@ -2484,6 +2485,27 @@ final class SwitcherController: SwitcherViewDelegate {
         applyPanelScopeFilter(next)
         SuperTabPrefs.lastPanelScope = next
         rebuildRowsForPanelScope(showScopeBar: true)
+    }
+
+    /// ⌥Space (REQ-SW-16): the switcher on All Apps, already pinned, so letting go of ⌥
+    /// switches nothing; ↩ opens the chosen app, esc closes. The remembered scope is kept.
+    private func openPinnedAllApps() {
+        if phase == .visible { pinPanel(); return }
+        guard phase == .idle else { return }
+        mru.syncFrontmost()
+        resolveActiveOptions(for: .switchApps)
+        if panelScope != .allApps { applyPanelScopeFilter(.allApps) }
+        primedApps = primedAppList()
+        switchSessionKind = .appSwitching
+        startPrimed(delta: 1, sort: effective.sortOrder)
+        primedByHeldChord = false
+        phase = .primed
+        reveal()
+        // Guarded like the gesture path: a reveal that did not present must not strand the pin.
+        if phase == .visible {
+            pinPanel()
+            stickyOpen = true
+        }
     }
 
     /// Mouse on the strip: the panel stays after ⌥ is released, as after a key (REQ-SW-13).
@@ -2995,6 +3017,8 @@ final class SwitcherController: SwitcherViewDelegate {
             handleSearchInput(ch)
         case .pinPanel:
             pinPanel()
+        case .openPinned:
+            openPinnedAllApps()
         case .searchBackspace:
             handleSearchBackspace()
         case .closeWindow:

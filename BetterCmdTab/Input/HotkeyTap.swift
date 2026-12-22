@@ -40,6 +40,8 @@ final class HotkeyTap: @unchecked Sendable {
         case commit
         /// Super Tab: Space while the panel is open pins it (REQ-SW-15).
         case pinPanel
+        /// Super Tab: ⌥Space with the panel closed opens it on All Apps, already pinned (REQ-SW-16).
+        case openPinned
         case escape
         /// A click landed outside the open switcher panel. Dismiss without
         /// committing, leaving the current window focused (the tap swallows the
@@ -1461,6 +1463,13 @@ final class HotkeyTap: @unchecked Sendable {
                 triggerHandFlag.withLock { $0 = Self.hand(holding: flags) }
                 let dir: Event = shiftHeld ? .prevWindow : .nextWindow
                 deliver(dir)
+                return nil
+            }
+            // Super Tab: ⌥Space (exactly ⌥, no other modifier) opens the switcher on All Apps,
+            // pinned, when the setting is on (REQ-SW-16). An open panel handles Space itself.
+            if !switchingNow, keyCode == Self.spaceKey, !suppressTrigger,
+               SuperTabKeys.isPinnedChord(flags), SuperTabPrefs.pinnedShortcutEnabled {
+                deliver(.openPinned)
                 return nil
             }
             // Modifier+Esc is the switcher's cancel chord — but only while a

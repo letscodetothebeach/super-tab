@@ -96,6 +96,14 @@ enum SuperTabPrefs {
         static let lastPanelScope = "SuperTab.lastPanelScope"
         static let motionDurationMs = "SuperTab.motionDurationMs"
         static let glassStyle = "SuperTab.glassStyle"
+        static let pinnedShortcut = "SuperTab.pinnedShortcut"
+    }
+
+    /// ⌥Space opens the switcher on All Apps, already pinned (REQ-SW-16). On by default.
+    /// Read on the event tap's thread: a plain `UserDefaults` read.
+    nonisolated static var pinnedShortcutEnabled: Bool {
+        get { UserDefaults.standard.object(forKey: Keys.pinnedShortcut) as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: Keys.pinnedShortcut) }
     }
 
     /// The panel's Liquid Glass look on macOS 26 (earlier systems keep the HUD blur).
@@ -194,6 +202,11 @@ enum SuperTabSearch {
 
 /// Super Tab key rules for the open switcher.
 enum SuperTabKeys {
+    /// ⌥ alone among ⌘⌃⌥⇧ (Caps Lock and Fn ignored): the chord for the pinned panel.
+    nonisolated static func isPinnedChord(_ flags: CGEventFlags) -> Bool {
+        flags.intersection([.maskCommand, .maskControl, .maskAlternate, .maskShift]) == .maskAlternate
+    }
+
     /// Space pins the panel while nothing is typed yet; inside a query it is a space,
     /// so "Visual Studio" can be found. With ⌥ held, Space types a no-break space (REQ-SW-15).
     static func spacePins(_ ch: Character, query: String) -> Bool {
@@ -206,7 +219,7 @@ enum SuperTabKeys {
         switch event {
         case .nextRow, .prevRow, .spatialLeft, .spatialRight,
              .searchInput, .searchInputKey, .searchBackspace, .letterInput, .letterInputKey, .toggleSearch,
-             .pinPanel:
+             .pinPanel, .openPinned:
             return true
         default:
             return false
