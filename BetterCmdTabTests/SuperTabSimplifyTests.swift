@@ -40,9 +40,6 @@ struct SuperTabSimplifyTests {
         let entries = SuperTabDockRow.entries(tiles: tiles, resolve: resolve)
         #expect(entries.map(\.name) == ["Finder", "Safari", "ChatGPT", "ChatGPT"])
         #expect(entries[2].url.path == "/Users/x/Applications/ChatGPT.app")
-        #expect(SuperTabDockRow.isRunning(entries[3], runningPaths: [], runningIDs: ["com.openai.chat"]))
-        #expect(!SuperTabDockRow.isRunning(entries[2], runningPaths: ["/Applications/ChatGPT.app"], runningIDs: []))
-        #expect(SuperTabPrefs.dockRowEnabled || UserDefaults.standard.object(forKey: SuperTabPrefs.Keys.dockRow) != nil)
     }
 
     // MARK: ⌥Space opens pinned (0.2.7)

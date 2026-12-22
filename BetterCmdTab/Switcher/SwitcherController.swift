@@ -2412,7 +2412,8 @@ final class SwitcherController: SwitcherViewDelegate {
             if command.hasPrefix("dock:") {
                 // dock:hover:<i> or dock:click:<i>
                 let parts = command.split(separator: ":")
-                if parts.count == 3, let i = Int(parts[2]) { view.demoDock(i, click: parts[1] == "click") }
+                if parts.count == 3, parts[1] == "scroll", let d = Double(parts[2]) { view.demoDockScroll(CGFloat(d)) }
+                else if parts.count == 3, let i = Int(parts[2]) { view.demoDock(i, click: parts[1] == "click") }
                 return
             }
             if command.hasPrefix("type:") {
@@ -2516,8 +2517,6 @@ final class SwitcherController: SwitcherViewDelegate {
 
     /// The Dock's apps for this reveal, read once when it opens (REQ-SW-17).
     private var dockRowEntries: [DockRowEntry] = []
-    /// Where the open-but-not-kept apps start in `dockRowEntries`, as the Dock's divider.
-    private var dockRowDivider: Int?
 
     /// What the Dock row shows now, or nil when it is hidden (typing, Dock scope, setting off).
     private func dockRowItems() -> [DockRowItem]? {
@@ -2525,13 +2524,7 @@ final class SwitcherController: SwitcherViewDelegate {
         guard SuperTabDockRow.shows(enabled: SuperTabPrefs.dockRowEnabled, appSwitcher: appSwitcher,
                                     scope: panelScope, query: searchActive ? searchQuery : ""),
               !dockRowEntries.isEmpty else { return nil }
-        let running = NSWorkspace.shared.runningApplications
-        let paths = Set(running.compactMap { $0.bundleURL?.standardizedFileURL.path })
-        let ids = Set(running.compactMap(\.bundleIdentifier))
-        return dockRowEntries.map {
-            DockRowItem(name: $0.name, icon: SuperTabDockRow.icon(for: $0),
-                        running: SuperTabDockRow.isRunning($0, runningPaths: paths, runningIDs: ids))
-        }
+        return dockRowEntries.map { DockRowItem(name: $0.name, icon: SuperTabDockRow.icon(for: $0)) }
     }
 
     /// A click on a Dock row app: switch to it like a tile, or open it like the Dock does.
@@ -4061,18 +4054,10 @@ final class SwitcherController: SwitcherViewDelegate {
         preparePanels(on: sessionScreen)
         currentMetrics = makeMetrics()
         let scopeStrip = panelScopeStrip
-        if SuperTabPrefs.dockRowEnabled {
-            let kept = SuperTabDockRow.currentEntries()
-            let open = SuperTabDockRow.openNotKept(kept: kept, running: NSWorkspace.shared.runningApplications, ownPid: getpid())
-            dockRowEntries = kept + open
-            dockRowDivider = open.isEmpty ? nil : kept.count
-        } else {
-            dockRowEntries = []
-            dockRowDivider = nil
-        }
+        dockRowEntries = SuperTabPrefs.dockRowEnabled ? SuperTabDockRow.currentEntries() : []
         let dockItems = dockRowItems()
         eachSwitcher {
-            $0.setDockRow(dockItems, dividerAt: dockRowDivider)
+            $0.setDockRow(dockItems)
             $0.setScopes(scopeStrip?.names, current: scopeStrip?.current ?? 0)
             $0.applyGlassStyle()
             $0.configure(rows: rows, labels: displayLabels, selectedIndex: index, metrics: currentMetrics, effective: effective, highlightPrefix: letterBuffer)
@@ -6987,7 +6972,7 @@ final class SwitcherController: SwitcherViewDelegate {
 
         let dockItems = dockRowItems()
         eachSwitcher {
-            $0.setDockRow(dockItems, dividerAt: dockRowDivider)
+            $0.setDockRow(dockItems)
             $0.configure(
                 rows: rows,
                 labels: displayLabels,

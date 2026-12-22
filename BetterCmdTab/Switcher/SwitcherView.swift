@@ -282,9 +282,9 @@ final class SwitcherView: NSView {
 
     /// Super Tab: the scope names and the current one; nil hides the strip.
     /// The Dock row's apps, or nil to hide it. Set before `configure` so the panel sizes for it.
-    func setDockRow(_ items: [DockRowItem]?, dividerAt divider: Int? = nil) {
+    func setDockRow(_ items: [DockRowItem]?) {
         let show = !(items ?? []).isEmpty
-        if let items { dockRow.update(items: items, dividerAt: divider) }
+        if let items { dockRow.update(items: items) }
         if show != dockRowShown {
             dockRowShown = show
             dockRow.isHidden = !show
@@ -293,6 +293,9 @@ final class SwitcherView: NSView {
             needsLayout = true
         }
     }
+
+    /// Demo mode: scroll the Dock row by points.
+    func demoDockScroll(_ d: CGFloat) { dockRow.scroll(byPoints: d) }
 
     /// Demo mode: hover or click a Dock row app through the mouse paths.
     func demoDock(_ index: Int, click: Bool) {
@@ -866,6 +869,7 @@ final class SwitcherView: NSView {
     private var reflowOrigins: [Int: NSRect]?
 
     override func scrollWheel(with event: NSEvent) {
+        if dockRowVisible, dockRow.contains(windowPoint: event.locationInWindow), dockRow.scroll(by: event) { return }
         // hitTest keeps scroll events at the panel level too; hand events over
         // the drill-in tab strip to its scroll view so overflow stays reachable.
         if !routingScrollToTabStrip, tabStripActive, !tabStrip.isHidden,
@@ -970,14 +974,20 @@ final class SwitcherView: NSView {
     /// Height the tab strip occupies under the list (with a gap).
     private var tabStripHeight: CGFloat { TabStripView.stripHeight }
     private var reservedTabStripHeight: CGFloat {
-        (tabStripActive ? tabStripHeight + metrics.outerPadding : 0)
-            + (dockRowVisible ? SwitcherDockRowView.height(scale: metrics.scale) + metrics.outerPadding : 0)
+        (tabStripActive ? tabStripHeight + metrics.outerPadding : 0) + dockRowExtent
     }
     /// The Dock row gives way to a drill's tab strip, which uses the same band.
     private var dockRowVisible: Bool { dockRowShown && !tabStripActive }
     /// The Dock row's band: it hangs under the big row, so showing or hiding it (typing)
     /// leaves the big row where it is and only the bottom edge moves.
-    var dockRowExtent: CGFloat { dockRowVisible ? SwitcherDockRowView.height(scale: metrics.scale) + metrics.outerPadding : 0 }
+    var dockRowExtent: CGFloat {
+        guard dockRowVisible else { return 0 }
+        return SwitcherDockRowView.rowHeight(scale: metrics.scale) + dockRowGapAbove - dockRowBottom
+    }
+    /// The gap between the big row and the Dock row.
+    private var dockRowGapAbove: CGFloat { round(2 * metrics.scale) }
+    /// The Dock row sits in the lower half of the panel's bottom padding.
+    private var dockRowBottom: CGFloat { round(metrics.outerPadding * 0.5) }
 
     override var intrinsicContentSize: NSSize {
         var size = computeLayout().total
@@ -987,13 +997,11 @@ final class SwitcherView: NSView {
         // depends only on `searchActive`, never on the query, so typing resizes
         // the panel no more often than it already did).
         if barVisible {
-            size.width = max(size.width, metrics.searchMinPanelWidth, searchBar.requiredWidth + metrics.outerPadding * 2)
+            // Room on both sides of the centred chip for the esc cap a pin puts top-left.
+            let capRoom = (escCap.capSize.width + metrics.highlightInset + 6) * 2
+            size.width = max(size.width, metrics.searchMinPanelWidth, searchBar.requiredWidth + metrics.outerPadding * 2 + capRoom)
         }
-        if dockRowVisible {
-            dockRow.scale = metrics.scale
-            let cap = (window?.screen ?? NSScreen.main).map { $0.visibleFrame.width * maxScreenWidthFraction } ?? .greatestFiniteMagnitude
-            size.width = min(max(size.width, dockRow.preferredWidth + metrics.outerPadding * 4), max(size.width, cap))
-        }
+        // The Dock row never widens the panel: it scrolls instead (R09).
         return size
     }
 
@@ -1081,8 +1089,8 @@ final class SwitcherView: NSView {
         dockRow.isHidden = !dockRowVisible
         if dockRowVisible {
             dockRow.scale = metrics.scale
-            let h = SwitcherDockRowView.height(scale: metrics.scale)
-            dockRow.frame = NSRect(x: outer, y: outer, width: max(0, bounds.width - outer * 2), height: h)
+            let h = SwitcherDockRowView.rowHeight(scale: metrics.scale) + dockRowGapAbove
+            dockRow.frame = NSRect(x: outer, y: dockRowBottom, width: max(0, bounds.width - outer * 2), height: h)
         }
 
         applyItemFrames(info.frames)
