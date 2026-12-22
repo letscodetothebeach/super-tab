@@ -20,6 +20,18 @@ struct SuperTabSimplifyTests {
         #expect(!SuperTabDockRow.shows(enabled: true, appSwitcher: false, scope: .allApps, query: ""))
     }
 
+    @Test("A Dock row PWA finds the runtime that holds its window (CASE-SW-22)")
+    func dockRowPWA() {
+        let pwa = "/Users/q/Applications/ChatGPT.app"
+        let running: [(pid: pid_t, bundlePath: String?, ownPath: String?)] = [
+            (10, pwa, nil),                                                   // windowless launcher
+            (11, "/Users/q/Library/Application Support/firefoxpwa/runtime/Firefox.app", pwa),
+            (12, "/Applications/ChatGPT.app", nil),                           // OpenAI's app, not the PWA
+        ]
+        #expect(SuperTabDockRow.pids(forAppAt: pwa, running: running) == [10, 11])
+        #expect(SuperTabDockRow.pids(forAppAt: "/Applications/ChatGPT.app", running: running) == [12])
+    }
+
     @Test("Dock row icons are dim at rest, brighter on the row, full under the pointer (CASE-SW-21)")
     func dockRowDim() {
         #expect(SwitcherDockRowView.iconAlpha(isHovered: false, rowHovered: false) == 0.50)

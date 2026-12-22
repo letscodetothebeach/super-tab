@@ -2532,11 +2532,15 @@ final class SwitcherController: SwitcherViewDelegate {
         guard phase == .visible, dockRowEntries.indices.contains(i) else { return }
         let entry = dockRowEntries[i]
         let path = entry.url.standardizedFileURL.path
-        let pids = Set(NSWorkspace.shared.runningApplications
-            .filter { $0.bundleURL?.standardizedFileURL.path == path }
-            .map(\.processIdentifier))
-        // A window of the running app when there is one (same path as its tile), else
-        // open the bundle: that activates a running app and launches one that is not.
+        // The app's own process, and a stand-in that runs it from another bundle: a
+        // firefoxpwa PWA's window belongs to the Firefox runtime, while the bundle the
+        // Dock points at is only its windowless launcher (R11).
+        let pids = SuperTabDockRow.pids(forAppAt: path, running: NSWorkspace.shared.runningApplications.map { app in
+            (app.processIdentifier, app.bundleURL?.standardizedFileURL.path,
+             SuperTabAppIdentity.ownAppURL(of: app)?.standardizedFileURL.path)
+        })
+        // A window of the running app when there is one, else open the bundle: that
+        // activates a running app and launches one that is not.
         let windowRow = pids.isEmpty ? nil : cache.rows(orderedBy: mru.order).first {
             $0.pid.map(pids.contains) == true && $0.window != nil
         }

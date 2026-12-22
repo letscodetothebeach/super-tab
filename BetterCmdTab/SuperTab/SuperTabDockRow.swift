@@ -10,6 +10,14 @@ struct DockRowEntry: Equatable {
 }
 
 enum SuperTabDockRow {
+    /// The processes that run the app at `path`: its own bundle, or a stand-in whose
+    /// own app (SuperTabAppIdentity) is that bundle, as the Firefox runtime of a
+    /// firefoxpwa PWA. Pure.
+    nonisolated static func pids(forAppAt path: String,
+                                 running: [(pid: pid_t, bundlePath: String?, ownPath: String?)]) -> Set<pid_t> {
+        Set(running.filter { $0.bundlePath == path || $0.ownPath == path }.map(\.pid))
+    }
+
     /// The Dock row shows in the app switcher only, never in the Dock scope (it would repeat
     /// the big row) and never while a query is typed (one big row of results then).
     static func shows(enabled: Bool, appSwitcher: Bool, scope: PanelScope, query: String) -> Bool {
