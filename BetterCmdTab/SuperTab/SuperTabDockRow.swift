@@ -68,8 +68,9 @@ struct DockRowItem {
     let icon: NSImage
 }
 
-/// The small Dock row under the switcher's big row: just the icons, in Dock order, with a
-/// faint plate behind the one under the pointer (R09: no names, no running dots). Never wider than the panel the
+/// The small Dock row under the switcher's big row: just the icons, in Dock order, dimmed
+/// so they stay quiet, full brightness and a faint plate on the one under the pointer
+/// (R09: no names, no running dots; R10: dimmed like Super Space's stack bar). Never wider than the panel the
 /// big row asks for: when the Dock has more apps than fit, the row scrolls sideways
 /// (two-finger scroll over it) and fades the edge that hides more. Clicked through
 /// `SwitcherView` (its hitTest routes every click), so this view only draws and hit-tests.
@@ -81,6 +82,15 @@ final class SwitcherDockRowView: NSView {
     private let fade = CAGradientLayer()
     private let plate = NSView()
     private(set) var hovered: Int?
+    /// The pointer is somewhere over the row.
+    private var rowHovered = false
+
+    /// Icon brightness, as Super Space's stack bar: dim at rest, a little brighter while the
+    /// pointer is on the row, full on the icon under it (R10).
+    static func iconAlpha(isHovered: Bool, rowHovered: Bool) -> CGFloat {
+        if isHovered { return 1.0 }
+        return rowHovered ? 0.68 : 0.50
+    }
     private var offset: CGFloat = 0
     var scale: CGFloat = 1 { didSet { if scale != oldValue { needsLayout = true } } }
 
@@ -131,14 +141,34 @@ final class SwitcherDockRowView: NSView {
         for (i, v) in icons.enumerated() {
             let on = i < items.count
             v.isHidden = !on
+            v.alphaValue = Self.iconAlpha(isHovered: false, rowHovered: false)
             if on {
                 v.image = items[i].icon
                 v.setAccessibilityLabel(items[i].name)
             }
         }
         hovered = nil
+        rowHovered = false
         offset = 0
         needsLayout = true
+    }
+
+    /// Fades each icon to its brightness in 0.14 s, as Super Space does.
+    private func applyAlphas(animated: Bool) {
+        let apply = {
+            for (i, v) in self.icons.enumerated() where i < self.items.count {
+                let a = Self.iconAlpha(isHovered: i == self.hovered, rowHovered: self.rowHovered)
+                if v.alphaValue != a { (animated ? v.animator() : v).alphaValue = a }
+            }
+        }
+        guard animated, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+            apply(); return
+        }
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = 0.14
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            apply()
+        }
     }
 
     /// An icon's frame in the strip: centred when the row fits, else from the left, scrolled.
@@ -189,6 +219,7 @@ final class SwitcherDockRowView: NSView {
         guard next != offset else { return }
         offset = next
         hovered = nil
+        applyAlphas(animated: false)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         layout()
@@ -218,9 +249,12 @@ final class SwitcherDockRowView: NSView {
 
     func hover(atWindowPoint point: NSPoint?) {
         let i = point.flatMap { index(atWindowPoint: $0) }
-        guard i != hovered else { return }
+        let onRow = point.map { contains(windowPoint: $0) } ?? false
+        guard i != hovered || onRow != rowHovered else { return }
         hovered = i
+        rowHovered = onRow
         placeHover()
+        applyAlphas(animated: true)
     }
 
     private func placeHover() {

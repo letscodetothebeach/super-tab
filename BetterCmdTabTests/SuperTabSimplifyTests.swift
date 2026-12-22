@@ -20,6 +20,13 @@ struct SuperTabSimplifyTests {
         #expect(!SuperTabDockRow.shows(enabled: true, appSwitcher: false, scope: .allApps, query: ""))
     }
 
+    @Test("Dock row icons are dim at rest, brighter on the row, full under the pointer (CASE-SW-21)")
+    func dockRowDim() {
+        #expect(SwitcherDockRowView.iconAlpha(isHovered: false, rowHovered: false) == 0.50)
+        #expect(SwitcherDockRowView.iconAlpha(isHovered: false, rowHovered: true) == 0.68)
+        #expect(SwitcherDockRowView.iconAlpha(isHovered: true, rowHovered: true) == 1.0)
+    }
+
     @Test("Dock row entries keep the Dock's order and its exact app paths (CASE-SW-19)")
     func dockRowEntries() {
         func tile(_ id: String?, _ path: String?) -> [String: Any] {
