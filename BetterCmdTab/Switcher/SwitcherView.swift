@@ -105,6 +105,11 @@ final class SwitcherView: NSView {
     private var cachedLayout: ListLayout?
     private var trackingArea: NSTrackingArea?
 
+    /// The material layers under and over the content, for tests (CASE-SW-23).
+    var backdrops: [NSView] {
+        ([blur, haze, dim, rim] as [NSView?]).compactMap { $0 }.filter { $0.superview === contentContainer }
+    }
+
     private var metrics: SwitcherMetrics = .baseline
     let maxScreenHeightFraction: CGFloat = 0.85
     let maxScreenWidthFraction: CGFloat = 0.92
@@ -210,7 +215,6 @@ final class SwitcherView: NSView {
             haze.alphaValue = 0.85
             for backdrop in ([blur, haze, dim] as [NSView?]).compactMap({ $0 }) {
                 backdrop.frame = contentContainer.bounds
-                backdrop.autoresizingMask = [.width, .height]
                 backdrop.wantsLayer = true
                 backdrop.layer?.cornerCurve = .continuous
                 backdrop.layer?.cornerRadius = SwitcherMetrics.baseCornerRadius
@@ -244,7 +248,6 @@ final class SwitcherView: NSView {
         contentContainer.addSubview(emptyTitle)
         // Last, so the panel edge stays lit above every row and label.
         rim.frame = contentContainer.bounds
-        rim.autoresizingMask = [.width, .height]
         contentContainer.addSubview(rim)
         enterCap.isHidden = true
         escCap.isHidden = true
@@ -1024,8 +1027,9 @@ final class SwitcherView: NSView {
             origin: NSPoint(x: inset, y: inset),
             size: contentSize
         )
-        // Pinned here, not by autoresizing: hosted straight on this view the container
-        // starts at zero size, and its zero-size children never grow out of it.
+        // Pinned here and nowhere else (no autoresizing mask): hosted straight on this view
+        // the container starts at zero size, and a mask recomputed from that size pulled
+        // these back to 0×0 after a resize, so the panel lost its blur, veil and rim (R12).
         for backdrop in ([blur, haze, dim, rim] as [NSView?]).compactMap({ $0 }) where backdrop.superview === contentContainer {
             backdrop.frame = contentContainer.bounds
         }

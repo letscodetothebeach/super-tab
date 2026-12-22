@@ -20,6 +20,20 @@ struct SuperTabSimplifyTests {
         #expect(!SuperTabDockRow.shows(enabled: true, appSwitcher: false, scope: .allApps, query: ""))
     }
 
+    @Test("The panel's material layers follow its size, with no autoresizing mask (CASE-SW-23)")
+    @MainActor func backdropsFollowSize() {
+        let view = SwitcherView(frame: .zero)
+        for size in [NSSize(width: 1712, height: 213), .zero, NSSize(width: 445, height: 292)] {
+            view.setFrameSize(size)
+            view.needsLayout = true
+            view.layoutSubtreeIfNeeded()
+            for layer in view.backdrops {
+                #expect(layer.autoresizingMask == [])
+                #expect(layer.frame.size == size)
+            }
+        }
+    }
+
     @Test("A Dock row PWA finds the runtime that holds its window (CASE-SW-22)")
     func dockRowPWA() {
         let pwa = "/Users/q/Applications/ChatGPT.app"
