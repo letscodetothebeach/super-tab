@@ -15,6 +15,7 @@ final class SuperTabSettingsWindowController: NSWindowController, NSWindowDelega
     private let accessButton = NSButton(title: "", target: nil, action: nil)
     private let updatesSwitch = NSSwitch()
     private let pinnedSwitch = NSSwitch()
+    private let dockRowSwitch = NSSwitch()
     var onClose: (() -> Void)?
 
     private init() {
@@ -78,6 +79,10 @@ final class SuperTabSettingsWindowController: NSWindowController, NSWindowDelega
         pinnedSwitch.action = #selector(pinnedChanged)
         pinnedSwitch.setAccessibilityIdentifier("pinnedShortcut")
         let pinnedText = NSTextField(labelWithString: String(localized: "⌥Space opens All Apps, pinned"))
+        dockRowSwitch.target = self
+        dockRowSwitch.action = #selector(dockRowChanged)
+        dockRowSwitch.setAccessibilityIdentifier("dockRow")
+        let dockRowText = NSTextField(labelWithString: String(localized: "Your Dock's apps, small, under the switcher"))
 
         accessButton.title = String(localized: "Open System Settings")
         accessButton.target = self
@@ -111,6 +116,7 @@ final class SuperTabSettingsWindowController: NSWindowController, NSWindowDelega
         let rows: [(String, NSView)] = [
             (String(localized: "Shortcut"), row(recorder, reset)),
             (String(localized: "Pinned panel"), row(pinnedSwitch, pinnedText)),
+            (String(localized: "Dock row"), row(dockRowSwitch, dockRowText)),
             (String(localized: "Animation speed"), row(speedSlider, speedValue)),
             (String(localized: "Open on"), scopePopup),
             (String(localized: "Open at login"), loginSwitch),
@@ -175,6 +181,7 @@ final class SuperTabSettingsWindowController: NSWindowController, NSWindowDelega
         LaunchAtLogin.shared.refresh()
         loginSwitch.state = LaunchAtLogin.shared.isEnabled ? .on : .off
         pinnedSwitch.state = SuperTabPrefs.pinnedShortcutEnabled ? .on : .off
+        dockRowSwitch.state = SuperTabPrefs.dockRowEnabled ? .on : .off
         let trusted = AccessibilityCheck.isTrusted
         accessStatus.stringValue = trusted ? String(localized: "Granted") : String(localized: "Not granted")
         accessStatus.textColor = trusted ? .secondaryLabelColor : .systemRed
@@ -205,6 +212,10 @@ final class SuperTabSettingsWindowController: NSWindowController, NSWindowDelega
         if let raw = scopePopup.selectedItem?.representedObject as? String, let mode = OpenScopeMode(rawValue: raw) {
             SuperTabPrefs.openScopeMode = mode
         }
+    }
+
+    @objc private func dockRowChanged() {
+        SuperTabPrefs.dockRowEnabled = dockRowSwitch.state == .on
     }
 
     @objc private func pinnedChanged() {

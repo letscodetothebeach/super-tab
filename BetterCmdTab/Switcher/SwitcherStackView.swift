@@ -10,6 +10,8 @@ final class SwitcherStackView: NSView {
     /// What the shelf adds below the switcher; the panel keeps the switcher where
     /// it would sit alone and lets this hang under it.
     var shelfExtent: CGFloat { shelf.isHidden ? 0 : Self.gap + shelf.intrinsicContentSize.height }
+    /// Everything that hangs under the switcher row and must not move it: the shelf and the Dock row.
+    var hangingExtent: CGFloat { shelfExtent + switcher.dockRowExtent }
 
     init(switcher: SwitcherView, shelf: SwitcherView) {
         self.switcher = switcher

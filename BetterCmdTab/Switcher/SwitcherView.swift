@@ -24,6 +24,8 @@ protocol SwitcherViewDelegate: AnyObject {
     func switcherViewDidStepScope()
     func switcherViewDidTapSearch()
     func switcherViewDidPin()
+    /// Super Tab: an app in the Dock row was clicked (REQ-SW-17).
+    func switcherViewDidPickDockApp(_ index: Int)
 }
 
 extension SwitcherViewDelegate {
@@ -31,6 +33,7 @@ extension SwitcherViewDelegate {
     func switcherViewDidStepScope() {}
     func switcherViewDidTapSearch() {}
     func switcherViewDidPin() {}
+    func switcherViewDidPickDockApp(_ index: Int) {}
 }
 
 @MainActor
@@ -68,6 +71,9 @@ final class SwitcherView: NSView {
     private let enterCap = PinnedKeyCapView(symbol: "return", text: nil, label: "Return")
     private let escCap = PinnedKeyCapView(symbol: nil, text: "esc", label: "Escape")
     private let tabStrip = TabStripView()
+    /// Super Tab: the Dock's apps, small, under the big row (REQ-SW-17).
+    private let dockRow = SwitcherDockRowView()
+    private var dockRowShown = false
     /// Empty-state glyph + caption, shown centered when there are no rows
     /// (no open windows, or a search/scope that matched nothing — #31). Framed
     /// as a centered icon-over-title group in `layout()` via `emptyLayout()`.
@@ -225,6 +231,8 @@ final class SwitcherView: NSView {
         contentContainer.addSubview(searchBar)
         tabStrip.isHidden = true
         contentContainer.addSubview(tabStrip)
+        dockRow.isHidden = true
+        contentContainer.addSubview(dockRow)
         emptyIcon.isHidden = true
         emptyIcon.imageScaling = .scaleProportionallyUpOrDown
         emptyIcon.contentTintColor = .tertiaryLabelColor
@@ -273,6 +281,26 @@ final class SwitcherView: NSView {
     private var barVisible: Bool = false
 
     /// Super Tab: the scope names and the current one; nil hides the strip.
+    /// The Dock row's apps, or nil to hide it. Set before `configure` so the panel sizes for it.
+    func setDockRow(_ items: [DockRowItem]?, dividerAt divider: Int? = nil) {
+        let show = !(items ?? []).isEmpty
+        if let items { dockRow.update(items: items, dividerAt: divider) }
+        if show != dockRowShown {
+            dockRowShown = show
+            dockRow.isHidden = !show
+            if !show { dockRow.hover(atWindowPoint: nil) }
+            invalidateIntrinsicContentSize()
+            needsLayout = true
+        }
+    }
+
+    /// Demo mode: hover or click a Dock row app through the mouse paths.
+    func demoDock(_ index: Int, click: Bool) {
+        guard dockRowVisible, let p = dockRow.windowPoint(of: index) else { return }
+        pointerMoved(toWindowPoint: p)
+        if click { handleClick(atWindowPoint: p) }
+    }
+
     func setScopes(_ names: [String]?, current: Int) {
         scopeStripShown = names != nil
         searchBar.update(scopes: names ?? [], current: current)
@@ -639,6 +667,7 @@ final class SwitcherView: NSView {
     func pointerMoved(toWindowPoint point: NSPoint) {
         if bounds.contains(convert(point, from: nil)) { pointerRested() } else { pointerLeft() }
         searchBar.hover(atWindowPoint: point)
+        dockRow.hover(atWindowPoint: dockRowVisible ? point : nil)
         // Same manual routing as `clickTarget`: the hitTest override pins mouse
         // events to this view, so the strip is asked what is under the pointer
         // rather than each cell tracking it.
@@ -666,6 +695,7 @@ final class SwitcherView: NSView {
     override func mouseExited(with event: NSEvent) {
         pointerLeft()
         searchBar.hover(atWindowPoint: nil)
+        dockRow.hover(atWindowPoint: nil)
         setHoveredIndex(-1)
     }
 
@@ -699,6 +729,8 @@ final class SwitcherView: NSView {
         case row(Int)
         /// Super Tab: the magnifier, a scope name, the ↑↓ key cap or the pin.
         case strip(StripPart)
+        /// Super Tab: an app in the Dock row.
+        case dockApp(Int)
     }
 
     enum StripPart: Equatable {
@@ -785,6 +817,9 @@ final class SwitcherView: NSView {
         if !searchBar.isHidden, let part = searchBar.part(atWindowPoint: point) {
             return .strip(part)
         }
+        if dockRowVisible, let i = dockRow.index(atWindowPoint: point) {
+            return .dockApp(i)
+        }
         guard let idx = indexAtWindowPoint(point), itemViews.indices.contains(idx) else { return nil }
         // A click on a hover-action dot targets that action instead of the row.
         // The dots can't receive events themselves (glass-hosted subtree), so
@@ -808,6 +843,8 @@ final class SwitcherView: NSView {
             case .step: delegate?.switcherViewDidStepScope()
             case .pin: delegate?.switcherViewDidPin()
             }
+        case .dockApp(let i):
+            delegate?.switcherViewDidPickDockApp(i)
         case .row(let idx):
             // Click-select commits the row under the pointer; the user can turn it
             // off so a stray click inside the panel can't pick a window (issue #47).
@@ -933,8 +970,14 @@ final class SwitcherView: NSView {
     /// Height the tab strip occupies under the list (with a gap).
     private var tabStripHeight: CGFloat { TabStripView.stripHeight }
     private var reservedTabStripHeight: CGFloat {
-        tabStripActive ? tabStripHeight + metrics.outerPadding : 0
+        (tabStripActive ? tabStripHeight + metrics.outerPadding : 0)
+            + (dockRowVisible ? SwitcherDockRowView.height(scale: metrics.scale) + metrics.outerPadding : 0)
     }
+    /// The Dock row gives way to a drill's tab strip, which uses the same band.
+    private var dockRowVisible: Bool { dockRowShown && !tabStripActive }
+    /// The Dock row's band: it hangs under the big row, so showing or hiding it (typing)
+    /// leaves the big row where it is and only the bottom edge moves.
+    var dockRowExtent: CGFloat { dockRowVisible ? SwitcherDockRowView.height(scale: metrics.scale) + metrics.outerPadding : 0 }
 
     override var intrinsicContentSize: NSSize {
         var size = computeLayout().total
@@ -945,6 +988,11 @@ final class SwitcherView: NSView {
         // the panel no more often than it already did).
         if barVisible {
             size.width = max(size.width, metrics.searchMinPanelWidth, searchBar.requiredWidth + metrics.outerPadding * 2)
+        }
+        if dockRowVisible {
+            dockRow.scale = metrics.scale
+            let cap = (window?.screen ?? NSScreen.main).map { $0.visibleFrame.width * maxScreenWidthFraction } ?? .greatestFiniteMagnitude
+            size.width = min(max(size.width, dockRow.preferredWidth + metrics.outerPadding * 4), max(size.width, cap))
         }
         return size
     }
@@ -1028,6 +1076,13 @@ final class SwitcherView: NSView {
                 width: max(0, bounds.width - stripInset * 2),
                 height: tabStripHeight
             )
+        }
+
+        dockRow.isHidden = !dockRowVisible
+        if dockRowVisible {
+            dockRow.scale = metrics.scale
+            let h = SwitcherDockRowView.height(scale: metrics.scale)
+            dockRow.frame = NSRect(x: outer, y: outer, width: max(0, bounds.width - outer * 2), height: h)
         }
 
         applyItemFrames(info.frames)

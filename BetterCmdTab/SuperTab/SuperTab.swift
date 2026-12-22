@@ -97,6 +97,13 @@ enum SuperTabPrefs {
         static let motionDurationMs = "SuperTab.motionDurationMs"
         static let glassStyle = "SuperTab.glassStyle"
         static let pinnedShortcut = "SuperTab.pinnedShortcut"
+        static let dockRow = "SuperTab.dockRow"
+    }
+
+    /// A small row of the Dock's apps under the big row (REQ-SW-17). On by default.
+    static var dockRowEnabled: Bool {
+        get { UserDefaults.standard.object(forKey: Keys.dockRow) as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: Keys.dockRow) }
     }
 
     /// ⌥Space opens the switcher on All Apps, already pinned (REQ-SW-16). On by default.

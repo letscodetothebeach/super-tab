@@ -221,7 +221,7 @@ final class SwitcherPanel: NSPanel {
             width: min(fitting.width, visible.width),
             height: min(fitting.height, visible.height)
         )
-        let hanging = (content as? SwitcherStackView)?.shelfExtent ?? 0
+        let hanging = (content as? SwitcherStackView)?.hangingExtent ?? 0
         let prefs = Preferences.shared
         let origin = Self.origin(of: size, in: visible, position: prefs.verticalPosition,
                                  topOffsetPercent: prefs.topOffsetPercent, hanging: hanging)

@@ -8,6 +8,43 @@ import BetterShortcuts
 @MainActor
 @Suite("Super Tab simplify", .serialized)
 struct SuperTabSimplifyTests {
+    // MARK: Dock row (0.2.8)
+
+    @Test("The Dock row shows in the app switcher unless typing, in the Dock scope or turned off (CASE-SW-18)")
+    func dockRowShows() {
+        #expect(SuperTabDockRow.shows(enabled: true, appSwitcher: true, scope: .allApps, query: ""))
+        #expect(SuperTabDockRow.shows(enabled: true, appSwitcher: true, scope: .currentSpace, query: ""))
+        #expect(!SuperTabDockRow.shows(enabled: true, appSwitcher: true, scope: .allApps, query: "sa"))
+        #expect(!SuperTabDockRow.shows(enabled: true, appSwitcher: true, scope: .dock, query: ""))
+        #expect(!SuperTabDockRow.shows(enabled: false, appSwitcher: true, scope: .allApps, query: ""))
+        #expect(!SuperTabDockRow.shows(enabled: true, appSwitcher: false, scope: .allApps, query: ""))
+    }
+
+    @Test("Dock row entries keep the Dock's order and its exact app paths (CASE-SW-19)")
+    func dockRowEntries() {
+        func tile(_ id: String?, _ path: String?) -> [String: Any] {
+            var data: [String: Any] = [:]
+            if let id { data["bundle-identifier"] = id }
+            if let path { data["file-data"] = ["_CFURLString": "file://" + path, "_CFURLStringType": 15] }
+            return ["tile-data": data]
+        }
+        let tiles = [
+            tile("com.apple.Safari", "/Applications/Safari.app/"),
+            tile("si.filips.firefoxpwa.site.01ABC", "/Users/x/Applications/ChatGPT.app/"),
+            tile("com.openai.chat", "/Applications/ChatGPT.app/"),
+            tile("com.apple.Safari", "/Applications/Safari.app/"),   // a duplicate tile
+            tile("com.example.gone", nil),                           // not installed
+            ["tile-type": "spacer-tile"],
+        ]
+        let resolve: (String) -> URL? = { $0 == "com.apple.finder" ? URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app") : nil }
+        let entries = SuperTabDockRow.entries(tiles: tiles, resolve: resolve)
+        #expect(entries.map(\.name) == ["Finder", "Safari", "ChatGPT", "ChatGPT"])
+        #expect(entries[2].url.path == "/Users/x/Applications/ChatGPT.app")
+        #expect(SuperTabDockRow.isRunning(entries[3], runningPaths: [], runningIDs: ["com.openai.chat"]))
+        #expect(!SuperTabDockRow.isRunning(entries[2], runningPaths: ["/Applications/ChatGPT.app"], runningIDs: []))
+        #expect(SuperTabPrefs.dockRowEnabled || UserDefaults.standard.object(forKey: SuperTabPrefs.Keys.dockRow) != nil)
+    }
+
     // MARK: ⌥Space opens pinned (0.2.7)
 
     @Test("⌥Space is the pinned chord only with ⌥ alone; the setting is on by default (CASE-SW-17)")

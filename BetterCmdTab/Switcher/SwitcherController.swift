@@ -2409,6 +2409,12 @@ final class SwitcherController: SwitcherViewDelegate {
                 if let part { view.demoStrip(part, click: command.hasPrefix("click:")) }
                 return
             }
+            if command.hasPrefix("dock:") {
+                // dock:hover:<i> or dock:click:<i>
+                let parts = command.split(separator: ":")
+                if parts.count == 3, let i = Int(parts[2]) { view.demoDock(i, click: parts[1] == "click") }
+                return
+            }
             if command.hasPrefix("type:") {
                 if !searchActive { enterSearch() }
                 for ch in command.dropFirst(5) { handle(.searchInput(ch)) }
@@ -2508,6 +2514,44 @@ final class SwitcherController: SwitcherViewDelegate {
         }
     }
 
+    /// The Dock's apps for this reveal, read once when it opens (REQ-SW-17).
+    private var dockRowEntries: [DockRowEntry] = []
+    /// Where the open-but-not-kept apps start in `dockRowEntries`, as the Dock's divider.
+    private var dockRowDivider: Int?
+
+    /// What the Dock row shows now, or nil when it is hidden (typing, Dock scope, setting off).
+    private func dockRowItems() -> [DockRowItem]? {
+        let appSwitcher: Bool = { if case .switchApps = activeTarget, activeScope == nil { return true }; return false }()
+        guard SuperTabDockRow.shows(enabled: SuperTabPrefs.dockRowEnabled, appSwitcher: appSwitcher,
+                                    scope: panelScope, query: searchActive ? searchQuery : ""),
+              !dockRowEntries.isEmpty else { return nil }
+        let running = NSWorkspace.shared.runningApplications
+        let paths = Set(running.compactMap { $0.bundleURL?.standardizedFileURL.path })
+        let ids = Set(running.compactMap(\.bundleIdentifier))
+        return dockRowEntries.map {
+            DockRowItem(name: $0.name, icon: SuperTabDockRow.icon(for: $0),
+                        running: SuperTabDockRow.isRunning($0, runningPaths: paths, runningIDs: ids))
+        }
+    }
+
+    /// A click on a Dock row app: switch to it like a tile, or open it like the Dock does.
+    func switcherViewDidPickDockApp(_ i: Int) {
+        guard phase == .visible, dockRowEntries.indices.contains(i) else { return }
+        let entry = dockRowEntries[i]
+        let path = entry.url.standardizedFileURL.path
+        let pids = Set(NSWorkspace.shared.runningApplications
+            .filter { $0.bundleURL?.standardizedFileURL.path == path }
+            .map(\.processIdentifier))
+        // A window of the running app when there is one (same path as its tile), else
+        // open the bundle: that activates a running app and launches one that is not.
+        let windowRow = pids.isEmpty ? nil : cache.rows(orderedBy: mru.order).first {
+            $0.pid.map(pids.contains) == true && $0.window != nil
+        }
+        let row = windowRow ?? SwitcherRow(launchable: InstalledApp(
+            name: entry.name, bundleID: entry.bundleID ?? "", url: entry.url))
+        commit(overriding: row)
+    }
+
     /// Mouse on the strip: the panel stays after ⌥ is released, as after a key (REQ-SW-13).
     private func pinPanel() {
         guard phase == .visible else { return }
@@ -2567,11 +2611,17 @@ final class SwitcherController: SwitcherViewDelegate {
         if let scope = activeScope { next = scopeFiltered(next, scope: scope) }
         var built = applyBrowserTabMRU(expandBrowserTabs(applyApplicationsOnly(applyPerAppWindowMRU(applyWindowMRUSort(next)))))
         if panelScope == .dock {
-            let ids = CatalogFilter.dockBundleIDs()
-            let running = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
+            // Every app kept in the Dock gets a tile, the same list the Dock row reads: a
+            // running app with no window row (1Password, Activity Monitor) too, as a tile
+            // that opens it like a Dock click.
+            let entries = SuperTabDockRow.currentEntries()
+            let present = Set(built.compactMap(\.bundleIdentifier))
+            let fill = entries.filter { $0.bundleID.map { !present.contains($0) } ?? true }.map {
+                SwitcherRow(launchable: InstalledApp(name: $0.name, bundleID: $0.bundleID ?? "", url: $0.url))
+            }
             built = CatalogFilter.sortedByDock(
-                built + DockApps.launchableRows(dockBundleIDs: ids, runningBundleIDs: running),
-                dockBundleIDs: ids, bundleID: { $0.bundleIdentifier }, pid: { $0.pid })
+                built + fill, dockBundleIDs: entries.compactMap(\.bundleID),
+                bundleID: { $0.bundleIdentifier }, pid: { $0.pid })
         }
         baseRows = built
         let anchor: pid_t? = keepSelection && rows.indices.contains(index) ? rows[index].pid : nil
@@ -2984,6 +3034,7 @@ final class SwitcherController: SwitcherViewDelegate {
                 // releasing ⌘ before the button would otherwise switch apps instead of running the action.
                 if case .action = target { stickyOpen = true }
                 if case .strip = target { pinPanel() }
+                if case .dockApp = target { stickyOpen = true }
                 return
             }
             guard let clickedView else {
@@ -4010,7 +4061,18 @@ final class SwitcherController: SwitcherViewDelegate {
         preparePanels(on: sessionScreen)
         currentMetrics = makeMetrics()
         let scopeStrip = panelScopeStrip
+        if SuperTabPrefs.dockRowEnabled {
+            let kept = SuperTabDockRow.currentEntries()
+            let open = SuperTabDockRow.openNotKept(kept: kept, running: NSWorkspace.shared.runningApplications, ownPid: getpid())
+            dockRowEntries = kept + open
+            dockRowDivider = open.isEmpty ? nil : kept.count
+        } else {
+            dockRowEntries = []
+            dockRowDivider = nil
+        }
+        let dockItems = dockRowItems()
         eachSwitcher {
+            $0.setDockRow(dockItems, dividerAt: dockRowDivider)
             $0.setScopes(scopeStrip?.names, current: scopeStrip?.current ?? 0)
             $0.applyGlassStyle()
             $0.configure(rows: rows, labels: displayLabels, selectedIndex: index, metrics: currentMetrics, effective: effective, highlightPrefix: letterBuffer)
@@ -5190,7 +5252,7 @@ final class SwitcherController: SwitcherViewDelegate {
         return { Activator.activate(row, instantSpace: instantSpace, completion: completion) }
     }
 
-    private func commit() {
+    private func commit(overriding override: SwitcherRow? = nil) {
         // No open session: a quick tap's release reaches here twice, once from
         // reveal()'s post-present rescue and once from the tap's queued
         // `.releaseCmd`. The second one must not bump `revealGeneration` (that
@@ -5221,7 +5283,9 @@ final class SwitcherController: SwitcherViewDelegate {
 
         switch currentPhase {
         case .visible:
-            if rows.indices.contains(index) {
+            if let override {
+                pendingActivation = activation(for: override, selectTab: true, instantSpace: instantSpace, completion: finishDismiss)
+            } else if rows.indices.contains(index) {
                 // `activation(for:)` handles the browser-tab vs. window split and
                 // bumps the app / window / tab MRU trackers.
                 pendingActivation = activation(for: rows[index], selectTab: true, instantSpace: instantSpace, completion: finishDismiss)
@@ -5664,7 +5728,7 @@ final class SwitcherController: SwitcherViewDelegate {
         let visible = panel.sharedLayoutFrame ?? panel.activeScreen().visibleFrame
         let prefs = Preferences.shared
         let room = SwitcherPanel.room(in: visible, position: prefs.verticalPosition,
-                                      topOffsetPercent: prefs.topOffsetPercent, hanging: stack.shelfExtent)
+                                      topOffsetPercent: prefs.topOffsetPercent, hanging: stack.hangingExtent)
         guard stack.fittingSize.height <= room else { return hide() }
         stack.needsLayout = true
         return shelf.intrinsicContentSize != sizeBefore
@@ -6921,7 +6985,9 @@ final class SwitcherController: SwitcherViewDelegate {
             index = rows.isEmpty ? 0 : max(0, min(index, rows.count - 1))
         }
 
+        let dockItems = dockRowItems()
         eachSwitcher {
+            $0.setDockRow(dockItems, dividerAt: dockRowDivider)
             $0.configure(
                 rows: rows,
                 labels: displayLabels,
